@@ -27,7 +27,7 @@ const CAP = (t) => new Paragraph({ children: [new TextRun({ text: t, italics: tr
 
 function IMG(file, widthPx, caption) {
   const [w0, h0] = { "fig_architecture.png": [2200, 919], "fig_vn30_intraday.png": [1800, 919],
-    "fig_cross_section.png": [1700, 919] }[file] || [1519, 784];
+    "fig_cross_section.png": [1700, 919] }[file] || [1568, 764];
   const h = Math.round(widthPx * h0 / w0);
   return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 80 }, keepNext: true,
     children: [new ImageRun({ type: file.endsWith(".png") ? "png" : "jpg", data: fs.readFileSync(A(file)),
@@ -158,6 +158,7 @@ const body = [
 
   H1("6. Triển khai sản phẩm"),
   P("Dashboard được chạy thử trên Google Chrome tại http://localhost:8501 (Hình 3, 5, 6). Giao diện đáp ứng đủ yêu cầu ở mục 6 của đề:"),
+  P("**Thiết kế trực quan.** Giao diện dùng theme tối với một mã màu nhất quán để người dùng đọc nhanh: **xanh lá** = nghiêng mua / mua ròng / kết nối tốt, **đỏ** = nghiêng bán / bán ròng / lỗi hoặc spread giãn, **vàng–cam** = chi phí giao dịch, **xanh dương** = độ sâu sổ lệnh. Các thẻ chỉ số có viền màu theo ý nghĩa của giá trị. Trong bảng xếp hạng, spread được tô dải vàng → đỏ, độ sâu tô dải xanh dương, spread lớn hơn 1 bước giá tô đỏ đậm, còn OBI và khối ngoại tô xanh/đỏ đậm nhạt theo độ lớn. Biểu đồ OBI dùng thang màu đỏ → vàng → xanh, và mỗi chỉ báo trong phần diễn biến có một màu riêng."),
   TABLE(["Yêu cầu đề bài", "Thể hiện trên dashboard"], [
     ["Tên, mục tiêu, người dùng", "Tiêu đề và dòng mô tả; ghi rõ \"không phải khuyến nghị đầu tư\""],
     ["Thời điểm cập nhật, trạng thái kết nối", "Giờ cập nhật (giờ VN), phiên, trạng thái dữ liệu (đang cập nhật/cũ/đóng cửa), trạng thái kết nối NEO API của bộ thu"],

@@ -15,10 +15,42 @@ from src.data.store import VN_TZ, load, load_status  # noqa: E402
 from src.finance.indicators import add_microstructure, alerts, liquidity_risk, obi_predictive_test  # noqa: E402
 
 DB = os.getenv("NEO_DB", "data/neo.db")
-st.set_page_config(page_title="Ra-đa Thanh khoản VN30", layout="wide")
-st.title("Ra-đa Thanh khoản & Áp lực Cung–Cầu VN30")
-st.caption("Dành cho nhà đầu tư cá nhân: mã nào lúc này dễ/khó giao dịch, và áp lực đang nghiêng về phía mua hay bán. "
-           "Nguồn: NEO API (VPBankS). **Công cụ phân tích học thuật, không phải khuyến nghị đầu tư.**")
+st.set_page_config(page_title="Ra-đa Thanh khoản VN30", page_icon="📡", layout="wide")
+
+GREEN, RED, AMBER, CYAN, VIOLET, BLUE = "#22c55e", "#ef4444", "#f59e0b", "#22d3ee", "#a78bfa", "#3b82f6"
+st.markdown("""
+<style>
+.hero {background: linear-gradient(120deg,#1e3a8a 0%,#0e7490 55%,#047857 100%); border-radius:16px;
+       padding:22px 28px; margin-bottom:14px; box-shadow:0 6px 24px rgba(0,0,0,.35);}
+.hero h1 {color:#fff; font-size:2.0rem; margin:0 0 4px 0; padding:0;}
+.hero p {color:#dbeafe; margin:0; font-size:.95rem;}
+.hero .badge {display:inline-block; background:rgba(255,255,255,.18); color:#fff; border-radius:999px;
+              padding:2px 10px; font-size:.78rem; margin-top:8px;}
+.card {border-radius:14px; padding:14px 16px; border-left:6px solid var(--c);
+       background:linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, #131c31) 0%, #131c31 85%);
+       box-shadow:0 2px 10px rgba(0,0,0,.25); height:100%;}
+.card .lb {color:#9fb0c8; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em;}
+.card .vl {color:#fff; font-size:1.55rem; font-weight:700; margin-top:2px;}
+.card .sb {color:var(--c); font-size:.82rem; margin-top:2px;}
+.chip {display:block; border-radius:10px; padding:8px 12px; margin:6px 0; color:#fff; font-size:.9rem;
+       background:color-mix(in srgb, var(--c) 30%, #131c31); border-left:5px solid var(--c);}
+h3 {color:#7dd3fc !important;}
+[data-testid="stSidebar"] {background:linear-gradient(180deg,#132447 0%,#0b1220 100%);}
+</style>
+<div class="hero"><h1>📡 Ra-đa Thanh khoản &amp; Áp lực Cung–Cầu VN30</h1>
+<p>Dành cho nhà đầu tư cá nhân: mã nào lúc này dễ/khó giao dịch, và áp lực đang nghiêng về phía mua hay bán.
+Nguồn dữ liệu: NEO API (VPBankS).</p>
+<span class="badge">⚠️ Công cụ phân tích học thuật — không phải khuyến nghị đầu tư · không gửi lệnh</span></div>
+""", unsafe_allow_html=True)
+
+
+def card(col, label, value, sub="", color=CYAN):
+    col.markdown(f'<div class="card" style="--c:{color}"><div class="lb">{label}</div>'
+                 f'<div class="vl">{value}</div><div class="sb">{sub}</div></div>', unsafe_allow_html=True)
+
+
+def sign_color(x, eps=0.0):
+    return GREEN if x > eps else RED if x < -eps else AMBER
 
 
 @st.cache_data(ttl=30)
@@ -41,22 +73,28 @@ if raw is None or raw.empty:
 last_ts = raw["ts"].max()
 age_min = (datetime.now(VN_TZ) - last_ts.to_pydatetime()).total_seconds() / 60
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Cập nhật gần nhất (giờ VN)", last_ts.strftime("%d/%m/%Y %H:%M:%S"))
 last_session = raw.loc[raw["ts"] == last_ts, "session"].iloc[0] or "?"
-c2.metric("Phiên lúc cập nhật", last_session)
-status = "⚪ Thị trường đóng cửa" if last_session == "C" and age_min < 24 * 60 else \
-    "🟢 Đang cập nhật" if age_min < 2 else ("🟡 Dữ liệu cũ (ngoài giờ/bộ thu dừng)" if age_min < 24 * 60
-                                                 else "🔴 Không có dữ liệu mới > 1 ngày")
-c3.metric("Trạng thái dữ liệu", status, f"{age_min:.0f} phút trước", delta_color="off")
+if last_session == "C" and age_min < 24 * 60:
+    status, scol = "⚪ Đóng cửa", VIOLET
+elif age_min < 2:
+    status, scol = "🟢 Đang cập nhật", GREEN
+elif age_min < 24 * 60:
+    status, scol = "🟡 Dữ liệu cũ", AMBER
+else:
+    status, scol = "🔴 Không có dữ liệu mới", RED
 cs = load_status(DB)
-c4.metric("Kết nối NEO API (bộ thu)", "—" if not cs else ("🟢 OK" if cs[1] else "🔴 Lỗi"),
-          None if not cs else f"lúc {cs[0][11:19]}", delta_color="off")
+card(c1, "Cập nhật gần nhất (giờ VN)", last_ts.strftime("%H:%M:%S"), last_ts.strftime("%d/%m/%Y"), BLUE)
+card(c2, "Phiên lúc cập nhật", last_session, "PRE · ATO · LO · ATC · C", CYAN)
+card(c3, "Trạng thái dữ liệu", status, f"{age_min:.0f} phút trước", scol)
+card(c4, "Kết nối NEO API (bộ thu)", "—" if not cs else ("🟢 OK" if cs[1] else "🔴 Lỗi"),
+     "" if not cs else f"lúc {cs[0][11:19]}", GREEN if cs and cs[1] else RED)
+st.write("")
 if cs and not cs[1]:
     st.error(f"Lần gọi gần nhất của bộ thu thất bại: {cs[2]}. Số liệu bên dưới là dữ liệu cũ đã lưu.")
 
 # ---- Bộ lọc ----
 with st.sidebar:
-    st.header("Bộ lọc")
+    st.header("🎛️ Bộ lọc")
     days = sorted(raw["ts"].dt.date.unique(), reverse=True)
     day = st.selectbox("Phiên giao dịch", days)
     window = st.slider("Cửa sổ z-score (số quan sát trước)", 20, 240, 60, 10)
@@ -73,70 +111,101 @@ latest = d.groupby("symbol").tail(1).set_index("symbol")
 
 # ---- Chỉ số tổng hợp ----
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Spread trung vị VN30", f"{latest['spread_bps'].median():.1f} bps")
-m2.metric("Độ sâu sổ lệnh (tổng 3 mức)", f"{latest['depth_bn'].sum():,.0f} tỷ đ")
-m3.metric("OBI trung bình rổ", f"{latest['obi'].mean():+.2f}", help="> 0: nghiêng mua, < 0: nghiêng bán")
-m4.metric("Khối ngoại ròng", f"{latest['foreign_net_bn'].sum():+,.1f} tỷ đ")
+obi_m, fn = latest["obi"].mean(), latest["foreign_net_bn"].sum()
+card(m1, "Spread trung vị VN30", f"{latest['spread_bps'].median():.1f} bps",
+     f"{(latest['spread_ticks'] == 1).sum()}/{len(latest)} mã chặt 1 bước giá", AMBER)
+card(m2, "Độ sâu sổ lệnh (3 mức)", f"{latest['depth_bn'].sum():,.0f} tỷ đ", "tổng chờ mua + chờ bán", BLUE)
+card(m3, "OBI trung bình rổ", f"{obi_m:+.2f}",
+     f"{(latest['obi'] > 0).sum()} mã nghiêng mua · {(latest['obi'] < 0).sum()} nghiêng bán", sign_color(obi_m, .05))
+card(m4, "Khối ngoại ròng", f"{fn:+,.1f} tỷ đ", "mua ròng" if fn > 0 else "bán ròng", sign_color(fn))
 if idx is not None and not idx.empty:
     i = idx.sort_values("ts").iloc[-1]
-    st.caption(f"VN30 {i['value']:,.2f} ({i['change_pct']:+.2f}%) · Tăng {i['advances']:.0f} / Giảm {i['declines']:.0f} "
-               f"/ Đứng {i['nochange']:.0f} · Chỉ số lúc {i['index_time']}")
+    st.markdown(f'<div style="margin:12px 0 4px 0;font-size:.95rem">📈 <b>VN30</b> '
+                f'<span style="color:{sign_color(i["change_pct"])};font-weight:700">'
+                f'{i["value"]:,.2f} ({i["change_pct"]:+.2f}%)</span> · '
+                f'<span style="color:{GREEN}">▲ {i["advances"]:.0f}</span> / '
+                f'<span style="color:{RED}">▼ {i["declines"]:.0f}</span> / '
+                f'<span style="color:{AMBER}">■ {i["nochange"]:.0f}</span> · chỉ số lúc {i["index_time"]}</div>',
+                unsafe_allow_html=True)
 
 # ---- Xếp hạng & cảnh báo ----
 left, right = st.columns([3, 2])
 with left:
-    st.subheader("Xếp hạng rủi ro thanh khoản")
+    st.subheader("🏆 Xếp hạng rủi ro thanh khoản")
     rank = latest[["close", "spread_bps", "spread_ticks", "depth_bn", "obi", "foreign_net_bn", "risk_score"]]
     no_score = rank["risk_score"].isna().all()
     # Chưa đủ lịch sử để tính z -> tạm xếp theo spread tính bằng BƯỚC GIÁ (so sánh được giữa các mã),
     # cùng số bước thì mã sổ lệnh mỏng hơn xếp trên. Không dùng spread bps thô (bị lệch theo bước giá/giá).
     rank = (rank.sort_values(["spread_ticks", "depth_bn"], ascending=[False, True], na_position="last") if no_score
             else rank.sort_values("risk_score", ascending=False, na_position="last"))
-    num = st.column_config.NumberColumn
-    st.dataframe(rank.rename_axis("Mã"), width="stretch", height=420, column_config={
-        "close": num("Giá khớp", format="%,.0f"), "spread_bps": num("Spread (bps)", format="%.1f"),
-        "spread_ticks": num("Spread (bước giá)", format="%.0f", help="1 = chặt nhất có thể"),
-        "depth_bn": num("Độ sâu (tỷ đ)", format="%.1f"), "foreign_net_bn": num("NN ròng (tỷ đ)", format="%+.1f"),
-        "obi": st.column_config.ProgressColumn("OBI", min_value=-1, max_value=1, format="%+.2f"),
-        "risk_score": num("Điểm rủi ro", format="%+.2f")})
+    view = rank.astype(float).rename_axis("Mã").rename(columns={
+        "close": "Giá khớp", "spread_bps": "Spread (bps)", "spread_ticks": "Spread (bước giá)",
+        "depth_bn": "Độ sâu (tỷ đ)", "obi": "OBI", "foreign_net_bn": "NN ròng (tỷ đ)", "risk_score": "Điểm rủi ro"})
+    fmt = {"Giá khớp": "{:,.0f}", "Spread (bps)": "{:.1f}", "Spread (bước giá)": "{:.0f}",
+           "Độ sâu (tỷ đ)": "{:.1f}", "OBI": "{:+.2f}", "NN ròng (tỷ đ)": "{:+.1f}", "Điểm rủi ro": "{:+.2f}"}
+    if no_score:  # Streamlit hiện NaN thành "None" -> đổi cả cột thành chữ
+        view["Điểm rủi ro"] = "chưa đủ dữ liệu"
+        fmt.pop("Điểm rủi ro")
+    sty = (view.style
+           .format(fmt, na_rep="—")
+           .background_gradient(subset=["Spread (bps)"], cmap="YlOrRd")
+           .background_gradient(subset=["Độ sâu (tỷ đ)"], cmap="Blues")
+           .map(lambda v: f"background-color:{RED}66;font-weight:700" if v > 1 else "", subset=["Spread (bước giá)"])
+           # st.dataframe không vẽ Styler.bar -> tô nền xanh/đỏ, đậm nhạt theo độ lớn
+           .map(lambda v: "" if pd.isna(v) else
+                f"background-color:{GREEN if v > 0 else RED}{int(40 + 180 * min(abs(v), 1)):02x};color:#fff",
+                subset=["OBI"])
+           .map(lambda v: "" if pd.isna(v) else
+                f"background-color:{GREEN if v > 0 else RED}{int(40 + 180 * min(abs(v) / 50, 1)):02x};color:#fff",
+                subset=["NN ròng (tỷ đ)"]))
+    if not no_score:
+        sty = sty.background_gradient(subset=["Điểm rủi ro"], cmap="RdYlGn_r", vmin=-3, vmax=3)
+    st.dataframe(sty, width="stretch", height=420)
     if no_score:
         st.caption(f"Đang xếp theo spread (bước giá), rồi độ sâu tăng dần. Điểm rủi ro cần ≥ 20 quan sát trước đó cho mỗi mã; "
                    f"hiện có {d.groupby('symbol').size().max()}.")
 with right:
-    st.subheader("Cảnh báo")
+    st.subheader("🚨 Cảnh báo")
     al = alerts(latest.reset_index(), zthr)
     if al.empty:
         st.success("Không có trạng thái bất thường theo ngưỡng đã chọn.")
     else:
-        st.dataframe(al, hide_index=True, width="stretch")
-    st.subheader("OBI hiện tại theo mã")
+        colors = {"Spread giãn bất thường": RED, "Sổ lệnh mỏng bất thường": AMBER,
+                  "Áp lực MUA bất thường": GREEN, "Áp lực BÁN bất thường": RED}
+        st.markdown("".join(f'<span class="chip" style="--c:{colors[r.alert]}"><b>{r.symbol}</b> · {r.alert} '
+                            f'(z = {r.z:+.1f})</span>' for r in al.itertuples()), unsafe_allow_html=True)
+    st.subheader("⚖️ OBI hiện tại theo mã")
     ob = latest["obi"].dropna().rename("OBI").reset_index()
-    st.altair_chart(alt.Chart(ob).mark_bar().encode(
+    st.altair_chart(alt.Chart(ob).mark_bar(cornerRadius=3).encode(
         x=alt.X("symbol:N", sort="-y", title=None), y=alt.Y("OBI:Q", scale=alt.Scale(domain=[-1, 1])),
-        color=alt.condition("datum.OBI > 0", alt.value("#2e9e5b"), alt.value("#d64545")),
+        color=alt.Color("OBI:Q", scale=alt.Scale(scheme="redyellowgreen", domain=[-1, 1]), legend=None),
         tooltip=["symbol", alt.Tooltip("OBI:Q", format="+.2f")]), width="stretch")
-    st.caption("Xanh: khối lượng chờ mua > chờ bán (nghiêng mua). Đỏ: nghiêng bán.")
+    st.caption("🟩 Xanh: khối lượng chờ mua > chờ bán (nghiêng mua) · 🟥 Đỏ: nghiêng bán.")
 
 # ---- Diễn biến theo thời gian ----
-st.subheader("Diễn biến trong phiên")
+st.subheader("⏱️ Diễn biến trong phiên")
 sym = st.selectbox("Mã", sorted(latest.index))
 s = d[d["symbol"] == sym].copy()
 s["ts"] = s["ts"].dt.tz_localize(None)  # giữ nguyên giờ VN khi vẽ (tránh trình duyệt đổi múi giờ)
 
 
-def line(col, title):
-    return alt.Chart(s).mark_line(point=True).encode(
-        x=alt.X("ts:T", axis=alt.Axis(format="%H:%M", title="Giờ (VN)")),
-        y=alt.Y(f"{col}:Q", title=title, scale=alt.Scale(zero=False), axis=alt.Axis(format=",.2~f")),
-        tooltip=[alt.Tooltip("ts:T", format="%H:%M:%S", title="Giờ"), alt.Tooltip(f"{col}:Q", format=",.2f")],
-    ).properties(title=f"{sym} – {title}", height=240)
+def line(col, title, color):
+    x = alt.X("ts:T", axis=alt.Axis(format="%H:%M", title="Giờ (VN)"))
+    y = alt.Y(f"{col}:Q", title=title, scale=alt.Scale(zero=False), axis=alt.Axis(format=",.2~f"))
+    base = alt.Chart(s).encode(x=x, y=y)
+    chart = base.mark_line(point=True, color=color, strokeWidth=2.5).encode(
+        tooltip=[alt.Tooltip("ts:T", format="%H:%M:%S", title="Giờ"), alt.Tooltip(f"{col}:Q", format=",.2f")])
+    if col == "obi":  # chỉ OBI có mốc 0 ý nghĩa -> tô vùng; các chỉ báo khác giữ trục co giãn theo dữ liệu
+        chart = base.mark_area(opacity=.25, color=color) + chart + alt.Chart(s).mark_rule(
+            color="#94a3b8", strokeDash=[4, 4]).encode(y=alt.datum(0))
+    return chart.properties(title=f"{sym} – {title}", height=240)
 
 
 a, b = st.columns(2)
-a.altair_chart(line("mid", "Giá giữa (đ)"), width="stretch")
-b.altair_chart(line("obi", "OBI"), width="stretch")
-a.altair_chart(line("spread_bps", "Spread (bps)"), width="stretch")
-b.altair_chart(line("depth_bn", "Độ sâu (tỷ đ)"), width="stretch")
+a.altair_chart(line("mid", "Giá giữa (đ)", CYAN), width="stretch")
+b.altair_chart(line("obi", "OBI", VIOLET), width="stretch")
+a.altair_chart(line("spread_bps", "Spread (bps)", AMBER), width="stretch")
+b.altair_chart(line("depth_bn", "Độ sâu (tỷ đ)", GREEN), width="stretch")
 
 # ---- Kiểm chứng ----
 with st.expander("Kiểm chứng: OBI có báo trước biến động giá không? (ngoài mẫu)"):
