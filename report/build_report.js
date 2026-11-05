@@ -61,7 +61,7 @@ const cover = [
   new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Học phần: Gói phần mềm ứng dụng cho tài chính 1", size: 26 })], spacing: { after: 600 } }),
   new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "RA-ĐA THANH KHOẢN & ÁP LỰC CUNG–CẦU VN30", bold: true, size: 40, color: "1F3864" })] }),
   new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Sản phẩm FinTech khai thác NEO API (VPBankS)", italics: true, size: 26 })], spacing: { after: 1400 } }),
-  ...[["Sinh viên", "Lê Bảo Châu"], ["MSSV", "[điền MSSV]"], ["Mã lớp học phần", "261BFF401101 / 261BFF401102"],
+  ...[["Sinh viên", "Lê Bảo Châu"], ["MSSV", "K244141660"], ["Mã lớp học phần", "261BFF401101 / 261BFF401102"],
     ["Mã nguồn", "github.com/lebaochau060331-code/neo-liquidity-radar (private, cấp quyền cho giảng viên khi nộp)"],
     ["Video demo", "[điền đường dẫn video]"], ["Ngày", "05/11/2026"]].map(([k, v]) =>
     new Paragraph({ indent: { left: 1600 }, spacing: { after: 80 }, children: [new TextRun({ text: `${k}: `, bold: true }), new TextRun(v)] })),
@@ -275,5 +275,5 @@ const doc = new Document({
   }],
 });
 
-const out = process.argv[2] || path.join(__dirname, "MSSV_LeBaoChau_BaoCao.docx");
+const out = process.argv[2] || path.join(__dirname, "K244141660_LeBaoChau_BaoCao.docx");
 Packer.toBuffer(doc).then((buf) => { fs.writeFileSync(out, buf); console.log("Đã tạo", out); });
