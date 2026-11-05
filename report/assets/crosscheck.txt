@@ -1,0 +1,2 @@
+Đối chiếu 30 mã x 10 trường = 300 ô; khớp 300/300; lệch 0
+Thời điểm snapshot NEO API: 2026-11-05 19:27:25+07:00

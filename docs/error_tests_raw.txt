@@ -1,0 +1,14 @@
+TC1 Sai mật khẩu
+[TC1] NeoAPIError code=IABERR202 http=200: Đăng nhập thất bại: Tài khoản hoặc mật khẩu bạn vừa nhập không đúng, vui lòng kiểm tra và thử lại  (0.4s)
+TC2 Mất kết nối (host không tồn tại)
+[TC2] NeoAPIError code=None http=None: /stock/stockDetailByIndex: hết 3 lần thử  (14.3s)
+TC3 Token hỏng giữa chừng -> tự đăng nhập lại
+[TC3] OK -> 30 mã  (0.5s)
+TC4 Tham số sai (indexCode không tồn tại)
+[TC4] OK -> {'status': 1, 'code': 'NEOINP000000', 'message': 'Successfully retrieved market index detail', 'timestamp': '2026-11-05 19:27:03', 'data': []}  (0.1s)
+TC5 Thu 2 lần liên tiếp -> lần 2 không lưu lặp
+[TC5a] OK -> (30, 1)  (0.7s)
+[TC5b] OK -> (0, 0)  (0.8s)
+TC6 Trạng thái kết nối ghi cho dashboard: ('2026-11-05T19:27:05+07:00', 1, 'OK - phiên C, 0 mã thay đổi')
+TC7 Giới hạn tần suất: 10 request liên tiếp
+[TC7] 10 request mất 2.49s -> 4.02 req/s (giới hạn dịch vụ 5 req/s)

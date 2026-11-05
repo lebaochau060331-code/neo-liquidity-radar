@@ -1,0 +1,94 @@
+"""Chỉ báo vi cấu trúc thị trường từ sổ lệnh 3 mức giá (vector hóa bằng pandas).
+
+Đầu vào: DataFrame từ bảng stock_snap (cột ts, symbol, bid1..3, bidv1..3, ask1..3, askv1..3, ...).
+"""
+import numpy as np
+import pandas as pd
+
+BIDS = [("bid1", "bidv1"), ("bid2", "bidv2"), ("bid3", "bidv3")]
+ASKS = [("ask1", "askv1"), ("ask2", "askv2"), ("ask3", "askv3")]
+
+
+def hose_tick(price):
+    """Bước giá HOSE cho cổ phiếu: <10.000đ: 10đ; 10.000–49.950đ: 50đ; >=50.000đ: 100đ (VN30 đều niêm yết HOSE)."""
+    return np.select([price < 10_000, price < 50_000], [10, 50], 100)
+
+
+def add_microstructure(df):
+    """Thêm các cột:
+    mid        = (bid1 + ask1) / 2
+    spread_bps = (ask1 - bid1) / mid * 10_000      chi phí giao dịch tức thời (điểm cơ bản)
+    spread_ticks = (ask1 - bid1) / bước giá         1 = sổ lệnh "chặt" nhất có thể; >1 = giãn thật sự
+                   (cổ phiếu giá thấp có spread_bps cao chỉ vì bước giá lớn so với giá -> cần cột này)
+    depth_bn   = Σ giá×KL ở 3 mức mua + 3 mức bán   khả năng hấp thụ lệnh (tỷ đồng)
+    obi        = (ΣKL mua - ΣKL bán) / (ΣKL mua + ΣKL bán) ∈ [-1, 1]   áp lực cung–cầu
+    foreign_net_bn = (GT mua - GT bán) khối ngoại (tỷ đồng)
+    Sổ lệnh không hợp lệ (thiếu giá ATO/ATC, giá chéo ask <= bid) -> NaN, không đoán giá trị.
+    """
+    d = df.copy()
+    valid = d["bid1"].notna() & d["ask1"].notna() & (d["ask1"] > d["bid1"])
+    d["mid"] = ((d["bid1"] + d["ask1"]) / 2).where(valid)
+    d["spread_bps"] = ((d["ask1"] - d["bid1"]) / d["mid"] * 1e4).where(valid)
+    d["spread_ticks"] = ((d["ask1"] - d["bid1"]) / hose_tick(d["bid1"].fillna(0))).where(valid).round(2)
+    bid_vol = d[[v for _, v in BIDS]].fillna(0).sum(axis=1)
+    ask_vol = d[[v for _, v in ASKS]].fillna(0).sum(axis=1)
+    depth = sum((d[p] * d[v]).fillna(0) for p, v in BIDS + ASKS)
+    d["depth_bn"] = (depth / 1e9).where(valid)
+    tot = bid_vol + ask_vol
+    d["obi"] = ((bid_vol - ask_vol) / tot.replace(0, np.nan)).where(valid)
+    d["foreign_net_bn"] = (d["f_buy_val"] - d["f_sell_val"]) / 1e9
+    return d
+
+
+def rolling_z(df, col, window=60, min_periods=20):
+    """z-score của `col` so với `window` quan sát TRƯỚC ĐÓ của cùng mã (shift(1) -> không nhìn trước tương lai)."""
+    g = df.groupby("symbol")[col]
+    mean = g.transform(lambda s: s.shift(1).rolling(window, min_periods=min_periods).mean())
+    std = g.transform(lambda s: s.shift(1).rolling(window, min_periods=min_periods).std())
+    # Spread thường đứng yên đúng 1 bước giá -> std = 0. Không đặt NaN (sẽ bỏ lỡ cú giãn spread);
+    # thay bằng sàn rất nhỏ rồi chặn z trong [-10, 10] để bảng/biểu đồ không bị vô cực.
+    return ((df[col] - mean) / std.where(std > 0, 1e-9)).clip(-10, 10)
+
+
+def liquidity_risk(df, window=60):
+    """Điểm rủi ro thanh khoản = z(spread) - z(depth): spread giãn và/hoặc sổ lệnh mỏng bất thường -> điểm cao."""
+    d = df.sort_values("ts").copy()
+    d["z_spread"] = rolling_z(d, "spread_bps", window)
+    d["z_depth"] = rolling_z(d, "depth_bn", window)
+    d["z_obi"] = rolling_z(d, "obi", window)
+    d["risk_score"] = d["z_spread"] - d["z_depth"]
+    return d
+
+
+def alerts(latest, z=2.0):
+    """Cảnh báo khi |z| > 2 (~5% quan sát nếu phân phối gần chuẩn) — ngưỡng thống kê, không phải tín hiệu mua/bán."""
+    rules = [
+        ("z_spread", lambda s: s > z, "Spread giãn bất thường"),
+        ("z_depth", lambda s: s < -z, "Sổ lệnh mỏng bất thường"),
+        ("z_obi", lambda s: s > z, "Áp lực MUA bất thường"),
+        ("z_obi", lambda s: s < -z, "Áp lực BÁN bất thường"),
+    ]
+    out = [latest.loc[cond(latest[c]), ["symbol", c]].assign(alert=msg).rename(columns={c: "z"})
+           for c, cond, msg in rules]
+    return pd.concat(out, ignore_index=True).sort_values("z", key=abs, ascending=False)
+
+
+def obi_predictive_test(df, horizon=12, train_frac=0.7):
+    """Kiểm chứng: OBI tại t có liên hệ với lợi suất mid từ t đến t+horizon quan sát không?
+    Chia theo THỜI GIAN (train = 70% đầu, test = 30% sau). Báo cáo tương quan & tỷ lệ đúng hướng trên tập test.
+    """
+    d = df.sort_values("ts").copy()
+    d["fwd_ret"] = d.groupby("symbol")["mid"].transform(lambda s: s.shift(-horizon) / s - 1)
+    d = d.dropna(subset=["obi", "fwd_ret"])
+    if d.empty:
+        return None
+    cut = d["ts"].quantile(train_frac)
+    res = {}
+    for name, part in (("train", d[d["ts"] <= cut]), ("test", d[d["ts"] > cut])):
+        moved = part[part["fwd_ret"] != 0]
+        res[name] = {
+            "n": len(part),
+            "corr": part["obi"].corr(part["fwd_ret"]) if len(part) > 2 else np.nan,
+            "hit_rate": (np.sign(moved["obi"]) == np.sign(moved["fwd_ret"])).mean() if len(moved) else np.nan,
+        }
+    return res

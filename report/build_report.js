@@ -1,0 +1,279 @@
+// Tạo báo cáo cuối kỳ (.docx). Chạy: NODE_PATH=<thư mục có docx> node report/build_report.js
+const fs = require("fs");
+const path = require("path");
+const {
+  Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, Table, TableRow, TableCell,
+  WidthType, ShadingType, ImageRun, PageBreak, LevelFormat, Footer, PageNumber, BorderStyle,
+  TableOfContents,
+} = require("docx");
+
+const A = (f) => path.join(__dirname, "assets", f);
+const FONT = "Times New Roman";
+const W = 9638; // vùng nội dung A4, lề 2 cm (DXA)
+
+// "**đậm**" -> TextRun bold
+function runs(text, opts = {}) {
+  return text.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((t) =>
+    t.startsWith("**") ? new TextRun({ text: t.slice(2, -2), bold: true, ...opts }) : new TextRun({ text: t, ...opts }));
+}
+const P = (t, o = {}) => new Paragraph({ children: runs(t), alignment: AlignmentType.JUSTIFIED, spacing: { after: 100, line: 300 }, ...o });
+const H1 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(t)] });
+const H2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(t)] });
+const B = (t, level = 0) => new Paragraph({ numbering: { reference: "bul", level }, children: runs(t), spacing: { after: 60, line: 288 } });
+const N = (t) => new Paragraph({ numbering: { reference: "num", level: 0 }, children: runs(t), spacing: { after: 60, line: 288 } });
+const CODE = (t) => new Paragraph({ children: [new TextRun({ text: t, font: "Consolas", size: 19 })],
+  shading: { type: ShadingType.CLEAR, fill: "F2F2F2" }, spacing: { after: 0, line: 260 }, indent: { left: 200 } });
+const CAP = (t) => new Paragraph({ children: [new TextRun({ text: t, italics: true, size: 20 })], alignment: AlignmentType.CENTER, spacing: { after: 200 } });
+
+function IMG(file, widthPx, caption) {
+  const [w0, h0] = { "fig_architecture.png": [2200, 919], "fig_vn30_intraday.png": [1800, 919],
+    "fig_cross_section.png": [1700, 919] }[file] || [1519, 784];
+  const h = Math.round(widthPx * h0 / w0);
+  return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 80 }, keepNext: true,
+    children: [new ImageRun({ type: file.endsWith(".png") ? "png" : "jpg", data: fs.readFileSync(A(file)),
+      transformation: { width: widthPx, height: h }, altText: { title: caption, description: caption, name: file } })] }),
+  CAP(caption)];
+}
+
+const border = { style: BorderStyle.SINGLE, size: 4, color: "999999" };
+const borders = { top: border, bottom: border, left: border, right: border };
+function TABLE(head, rows, widths) {
+  const total = widths.reduce((a, b) => a + b, 0);
+  const cell = (t, i, hd) => new TableCell({
+    borders, width: { size: widths[i], type: WidthType.DXA },
+    shading: hd ? { type: ShadingType.CLEAR, fill: "D9E2F3" } : undefined,
+    margins: { top: 50, bottom: 50, left: 90, right: 90 },
+    children: [new Paragraph({ children: runs(String(t), { size: 20, bold: hd || undefined }), spacing: { after: 0 } })],
+  });
+  return new Table({
+    width: { size: total, type: WidthType.DXA }, columnWidths: widths,
+    rows: [new TableRow({ tableHeader: true, children: head.map((h, i) => cell(h, i, true)) }),
+      ...rows.map((r) => new TableRow({ children: r.map((c, i) => cell(c, i, false)) }))],
+  });
+}
+const SP = () => new Paragraph({ children: [], spacing: { after: 60 } });
+
+// ---------------- NỘI DUNG ----------------
+const cover = [
+  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "TRƯỜNG ĐẠI HỌC KINH TẾ – LUẬT", bold: true })] }),
+  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "KHOA TÀI CHÍNH – NGÂN HÀNG", bold: true })], spacing: { after: 1200 } }),
+  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "BÁO CÁO ĐỒ ÁN CÁ NHÂN CUỐI KỲ", bold: true, size: 32 })] }),
+  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Học phần: Gói phần mềm ứng dụng cho tài chính 1", size: 26 })], spacing: { after: 600 } }),
+  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "RA-ĐA THANH KHOẢN & ÁP LỰC CUNG–CẦU VN30", bold: true, size: 40, color: "1F3864" })] }),
+  new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Sản phẩm FinTech khai thác NEO API (VPBankS)", italics: true, size: 26 })], spacing: { after: 1400 } }),
+  ...[["Sinh viên", "Lê Bảo Châu"], ["MSSV", "[điền MSSV]"], ["Mã lớp học phần", "261BFF401101 / 261BFF401102"],
+    ["Mã nguồn", "github.com/lebaochau060331-code/neo-liquidity-radar (private, cấp quyền cho giảng viên khi nộp)"],
+    ["Video demo", "[điền đường dẫn video]"], ["Ngày", "05/11/2026"]].map(([k, v]) =>
+    new Paragraph({ indent: { left: 1600 }, spacing: { after: 80 }, children: [new TextRun({ text: `${k}: `, bold: true }), new TextRun(v)] })),
+  new Paragraph({ children: [new PageBreak()] }),
+  new Paragraph({ children: [new TextRun({ text: "MỤC LỤC", bold: true, size: 28 })], alignment: AlignmentType.CENTER }),
+  new TableOfContents("Mục lục", { hyperlink: true, headingStyleRange: "1-2" }),
+  new Paragraph({ children: [new PageBreak()] }),
+];
+
+const body = [
+  H1("1. Tóm tắt điều hành"),
+  P("**Vấn đề.** Nhà đầu tư cá nhân thường đặt lệnh chỉ dựa vào giá. Họ không thấy được chi phí ẩn (chênh lệch mua–bán), độ sâu sổ lệnh và phía nào đang chiếm ưu thế, nên dễ bị trượt giá hoặc vào lệnh ngược áp lực ngắn hạn. **Người dùng** là nhà đầu tư cá nhân giao dịch cổ phiếu VN30."),
+  P("**Giải pháp.** \"Ra-đa Thanh khoản & Áp lực Cung–Cầu VN30\" là một hệ thống ba lớp. Bộ thu dữ liệu gọi NEO API mỗi 5 giây để lấy sổ lệnh 3 mức giá của cả 30 mã, chỉ số VN30 và trạng thái phiên, rồi lưu vào SQLite. Lớp tài chính tính spread (theo bps và theo **bước giá**), độ sâu sổ lệnh, mất cân bằng sổ lệnh (OBI) và khối ngoại ròng. Mỗi chỉ báo được chuẩn hóa bằng **z-score trượt so với lịch sử của chính mã đó** để xếp hạng rủi ro thanh khoản và cảnh báo khi |z| > 2. Dashboard Streamlit hiển thị chỉ số, bảng xếp hạng, cảnh báo, biểu đồ, trạng thái dữ liệu và kết nối."),
+  P("**Kết quả đến 05/11/2026.** Kết nối NEO API hoạt động ổn định qua REST. Snapshot cuối phiên của 30 mã **khớp 300/300 ô dữ liệu** khi đối chiếu với bảng giá NEO Invest. 9 kiểm thử tự động và 7 kịch bản lỗi đều đạt, trong đó kiểm thử đã phát hiện và sửa 2 lỗi thật. Dữ liệu ban đầu cho thấy **25/30 mã VN30 có spread đúng 1 bước giá**, và spread theo bps chủ yếu phản ánh bước giá so với giá chứ không phản ánh thanh khoản. Đây là lý do sản phẩm so sánh mỗi mã với lịch sử của chính nó thay vì so giữa các mã. **Giới hạn trung thực:** đến ngày viết báo cáo mới có dữ liệu của 1 phiên. Phần kiểm chứng khả năng dự báo của OBI (ngoài mẫu) đã được cài đặt sẵn và sẽ chạy khi bộ thu gom đủ ≥ 5 phiên (từ 06/11/2026)."),
+
+  H1("2. Vấn đề và nhu cầu người dùng"),
+  P("**Bối cảnh.** Thanh khoản thị trường cơ sở Việt Nam phân hóa mạnh giữa các mã và thay đổi trong ngày. Bảng giá truyền thống trình bày hàng chục cột số (3 mức giá mua/bán, khối lượng, khối ngoại), nhưng không trả lời trực tiếp hai câu hỏi mà nhà đầu tư cần trước khi đặt lệnh: (1) **vào/ra lệnh lúc này có tốn kém không** và (2) **áp lực ngắn hạn đang nghiêng về phía nào**."),
+  P("**Khó khăn hiện tại.** Nhà đầu tư cá nhân phải tự nhẩm chênh lệch giá và so khối lượng các mức giá, gần như không thể làm cùng lúc cho 30 mã. Họ cũng không biết một mức spread hay độ sâu \"bình thường\" với từng mã là bao nhiêu. Ví dụ, spread 47 bps là bình thường với SHB (giá 10.700đ, 1 bước giá) nhưng rất bất thường với VCB."),
+  P("**Giá trị kỳ vọng.** Sản phẩm tự động tổng hợp sổ lệnh của cả rổ VN30, chuyển thành một số chỉ báo có ý nghĩa kinh tế, xếp hạng mã theo rủi ro thanh khoản, cảnh báo khi trạng thái lệch khỏi lịch sử của chính mã đó, và giải thích phương pháp cùng giới hạn. Sản phẩm **không** đưa khuyến nghị mua/bán và **không** gửi lệnh."),
+  TABLE(["Nhu cầu người dùng", "Đáp ứng trong sản phẩm"], [
+    ["Biết chi phí giao dịch tức thời", "Spread (bps) và spread (số bước giá) cho từng mã, trung vị toàn rổ"],
+    ["Biết lệnh lớn có bị trượt giá không", "Độ sâu sổ lệnh 3 mức (tỷ đồng)"],
+    ["Biết áp lực mua/bán ngắn hạn", "OBI ∈ [−1, 1], biểu đồ OBI theo mã, diễn biến trong phiên"],
+    ["Phát hiện trạng thái bất thường", "z-score trượt, điểm rủi ro, bảng cảnh báo |z| > ngưỡng"],
+    ["Tin được số liệu", "Giờ cập nhật, trạng thái dữ liệu, trạng thái kết nối NEO API, phương pháp và giới hạn"],
+  ], [3600, 6038]),
+
+  H1("3. Thiết kế sản phẩm"),
+  P("Kiến trúc theo đúng chuỗi xử lý tối thiểu của đề bài: NEO API → Thu thập → Chuẩn hóa/Lưu trữ → Logic tài chính → Phân tích → Giao diện → Người dùng (Hình 1). Các lớp được tách thành các mô-đun riêng. Dashboard **chỉ đọc cơ sở dữ liệu**, nên chạy được trên máy bất kỳ mà không cần tài khoản hay IP đã đăng ký. Điều này giúp người chấm tái hiện kết quả dễ dàng."),
+  ...IMG("fig_architecture.png", 620, "Hình 1. Sơ đồ kiến trúc và vai trò từng thành phần"),
+  TABLE(["Thành phần", "Nhiệm vụ", "Lựa chọn công nghệ và lý do"], [
+    ["src/neo_api/client.py", "Đăng nhập JWT, tự làm mới token, giới hạn tần suất, thử lại, báo lỗi IP", "requests: đơn giản, ổn định; không dùng SDK không chính thức"],
+    ["src/data/collector.py", "Vòng thu 5 giây/lần trong 8:55–15:05 (T2–T6), ghi log và trạng thái", "REST: 1 request lấy cả 30 mã; WebSocket chưa xác nhận hoạt động (mục 4)"],
+    ["src/data/store.py", "Ép kiểu, gắn giờ VN, loại bản ghi lặp/bất thường, lưu SQLite", "SQLite: một tệp, không cần server, dễ nộp và tái lập"],
+    ["src/finance/indicators.py", "Công thức tài chính, z-score, điểm rủi ro, cảnh báo, kiểm chứng", "pandas vector hóa, kiểm thử bằng pytest"],
+    ["src/app/dashboard.py", "Giao diện, bộ lọc, trạng thái, phương pháp", "Streamlit + Altair: nhanh, đủ tương tác"],
+  ], [2500, 3700, 3438]),
+  P("**Luồng sử dụng:** nhà đầu tư mở dashboard, xem trạng thái dữ liệu và kết nối, xem 4 chỉ số tổng hợp của rổ, rồi xem bảng xếp hạng rủi ro và cảnh báo. Sau đó chọn một mã để xem diễn biến giá giữa, OBI, spread và độ sâu trong phiên, và điều chỉnh cửa sổ z-score, ngưỡng cảnh báo, ngày và khung giờ ở thanh bên.", { spacing: { before: 120, after: 100, line: 300 } }),
+
+  H1("4. Dữ liệu NEO API"),
+  H2("4.1. Endpoint, tần suất và giới hạn"),
+  TABLE(["Nhóm API", "Endpoint", "Dùng để", "Tần suất"], [
+    ["Xác thực", "POST external.vpbanks.com.vn/auth/token", "Lấy JWT (thực tế hết hạn sau 8 giờ)", "Khi khởi động / token hết hạn / gặp 401"],
+    ["Cổ phiếu", "GET /stock/stockDetailByIndex?indexCode=VN30", "Sổ lệnh 3 mức, khớp lệnh, khối ngoại của 30 mã", "5 giây"],
+    ["Thị trường", "GET /market/marketIndexDetail?indexCode=VN30", "Giá trị chỉ số, độ rộng (tăng/giảm/đứng, trần/sàn)", "5 giây"],
+    ["Thị trường", "GET /market/marketStatus?marketCode=HOSE", "Trạng thái phiên (ATO/LO/ATC/C)", "5 giây"],
+    ["Thị trường", "GET /market/intradayMarketIndex?indexCode=VN30", "Chuỗi chỉ số trong phiên (Hình 4)", "Theo yêu cầu"],
+  ], [1300, 3500, 3138, 1700]),
+  P("Sản phẩm dùng **hai nhóm API (Cổ phiếu và Thị trường)** có quan hệ trực tiếp với bài toán, đáp ứng mức sử dụng tối thiểu của đề. Mỗi vòng thu gọi 3 request trong 5 giây (~0,6 req/s), thấp hơn nhiều giới hạn 5 req/s. Client còn có khóa giới hạn 0,25 s giữa hai request (đo được 4,02 req/s khi gọi dồn, mục 7). Phương án này rẻ hơn gọi từng mã (30 request/vòng).", { spacing: { before: 120, after: 100, line: 300 } }),
+  P("**WebSocket.** Tài liệu ghi địa chỉ ws://neoapi.vpbanks.com.vn/stock-stream/broker, nhưng thực tế ws:// bị chuyển hướng sang https, nên phải dùng wss://. Kết nối mở được nhưng thông điệp xác thực không nhận được phản hồi (thử ngoài giờ giao dịch, ngày 05/11/2026). Để dữ liệu không phụ thuộc vào kênh chưa kiểm chứng, sản phẩm dùng REST làm kênh chính. Script scripts/test_neo_ws.py được giữ lại để thử lại trong giờ giao dịch."),
+  H2("4.2. Các điểm sai khác giữa tài liệu và thực tế (đã kiểm chứng)"),
+  B("Header x-devicetype bắt buộc thuộc {ios, android, chrome, opera, firefox, edge}; giá trị khác bị lỗi 400 NEOINP000003."),
+  B("Cloudflare chặn User-Agent mặc định của Python (error 1010), nên client tự đặt User-Agent riêng."),
+  B("Token hết hạn sau 28.800 s (8 giờ), không phải 10.800 s như tài liệu. Code đọc expires_in thay vì gán cứng."),
+  B("Token hỏng trả HTTP 401 với thân {\"message\":\"Unauthorized\"} không có mã lỗi; IP chưa đăng ký trả mã NEOINP000401. Client nhận diện cả hai trường hợp."),
+  B("IP whitelist chỉ nhận IP công khai và tĩnh. IP nội bộ (10.x) khai ban đầu không có hiệu lực; sinh viên đã khai lại IP công khai."),
+  H2("4.3. Lưu trữ, làm sạch và từ điển dữ liệu"),
+  P("Mỗi snapshot được gắn **giờ nhận tại client theo Asia/Ho_Chi_Minh (UTC+7, ISO 8601)**, vì dữ liệu cổ phiếu không kèm dấu thời gian. Việt Nam không có giờ mùa hè nên dùng độ lệch +07:00 cố định, không phụ thuộc gói tzdata trên Windows. Quy tắc làm sạch:"),
+  B("bidPrice1/askPrice1 trả về dạng **chuỗi** (\"20550.0\") và có thể là \"ATO\"/\"ATC\"; hàm to_num ép sang số, giá trị không hợp lệ thành rỗng (NaN). Không đoán giá trị."),
+  B("Sổ lệnh không hợp lệ (thiếu Bid1/Ask1 hoặc giá chéo Ask1 ≤ Bid1) cho chỉ báo = NaN."),
+  B("Bản ghi không đổi so với lần trước của cùng mã (ví dụ giờ nghỉ trưa) không được lưu lặp; khóa chính (symbol, ts) chặn trùng lặp."),
+  B("Thông điệp thiếu mã chứng khoán bị bỏ qua; lỗi mạng được thử lại theo backoff (2, 4, 8 s); lỗi được ghi vào collector.log và bảng collector_status để dashboard hiển thị."),
+  TABLE(["Cột (bảng stock_snap)", "Trường NEO API", "Ý nghĩa / đơn vị"], [
+    ["ts", "(giờ nhận)", "Thời điểm snapshot, +07:00"],
+    ["session", "marketStatus", "PRE/ATO/LO/ATC/PLO/C"],
+    ["bid1..3, bidv1..3", "bidPrice1..3, bidVol1..3", "Giá (đ) và khối lượng (cp) 3 mức mua"],
+    ["ask1..3, askv1..3", "askPrice1..3, askVol1..3", "Giá (đ) và khối lượng (cp) 3 mức bán"],
+    ["ref, ceil, floor, close", "refPrice, ceilingPrice, floorPrice, closePrice", "Giá tham chiếu, trần, sàn, khớp gần nhất (đ)"],
+    ["total_vol, total_val", "totalTradingVolume, totalTradingValue", "Tổng KL (cp) và GT (đ) khớp trong phiên"],
+    ["f_buy_val, f_sell_val", "foreignBuyValue, foreignSellValue", "Giá trị mua/bán của khối ngoại (đ)"],
+    ["f_remain, f_room", "foreignRemain, foreignRoom", "Room ngoại còn lại / tổng room (cp)"],
+  ], [2700, 3700, 3238]),
+  P("Bảng index_snap lưu giá trị VN30, % thay đổi, tổng KL/GT, số mã tăng/giảm/đứng/trần/sàn. Bảng collector_status lưu trạng thái kết nối gần nhất. Mẫu phản hồi API thật nằm trong data_sample/.", { spacing: { before: 120, after: 100, line: 300 } }),
+
+  H1("5. Phương pháp tài chính và phân tích"),
+  H2("5.1. Chỉ báo vi cấu trúc"),
+  TABLE(["Chỉ báo", "Công thức", "Ý nghĩa tài chính"], [
+    ["Giá giữa", "Mid = (Bid1 + Ask1) / 2", "Ước lượng giá \"công bằng\" tức thời"],
+    ["Spread (bps)", "(Ask1 − Bid1) / Mid × 10.000", "Chi phí vòng mua–bán ngay lập tức (Roll, 1984; Amihud & Mendelson, 1986)"],
+    ["Spread (bước giá)", "(Ask1 − Bid1) / bước giá HOSE (10/50/100đ)", "1 = sổ lệnh chặt nhất có thể; > 1 = giãn thật sự"],
+    ["Độ sâu", "Σ giá × KL tại 3 mức mua + 3 mức bán (tỷ đ)", "Khả năng hấp thụ lệnh lớn mà không trượt giá (Kyle, 1985)"],
+    ["OBI", "(ΣKL mua − ΣKL bán) / (ΣKL mua + ΣKL bán)", "Áp lực cung–cầu trên sổ lệnh; liên hệ với biến động giá ngắn hạn (Cont, Kukanov & Stoikov, 2014)"],
+    ["Khối ngoại ròng", "GT mua NN − GT bán NN (tỷ đ)", "Dòng tiền nhà đầu tư nước ngoài"],
+  ], [1700, 3700, 4238]),
+  H2("5.2. Chuẩn hóa, điểm rủi ro và ngưỡng cảnh báo"),
+  P("Mỗi chỉ báo x của mã i được chuẩn hóa **theo lịch sử của chính mã đó**: z = (x_t − trung bình) / độ lệch chuẩn, tính trên N quan sát **trước thời điểm t** (mặc định N = 60 ≈ 5 phút, tối thiểu 20 quan sát). Việc dịch cửa sổ một bước (shift(1)) bảo đảm **không nhìn trước dữ liệu tương lai**; điều này được kiểm thử tự động (mục 7). **Điểm rủi ro thanh khoản** = z(spread) − z(độ sâu): điểm cao nghĩa là spread giãn và/hoặc sổ lệnh mỏng hơn bình thường của chính mã đó."),
+  P("**Ngưỡng cảnh báo |z| > 2** có cơ sở thống kê: nếu phân phối gần chuẩn thì chỉ khoảng 5% quan sát vượt ngưỡng này. Người dùng có thể chỉnh từ 1,5 đến 4. Có 4 loại cảnh báo: spread giãn bất thường (z > 2), sổ lệnh mỏng bất thường (z < −2), và áp lực mua hoặc bán bất thường (z_OBI > 2 hoặc < −2). Cảnh báo là tín hiệu **trạng thái thanh khoản**, không phải tín hiệu mua/bán."),
+  P("**Xử lý trường hợp biên.** Spread của cổ phiếu Việt Nam thường đứng yên đúng 1 bước giá, nên độ lệch chuẩn bằng 0. Nếu để z = NaN thì một cú giãn spread sẽ không bao giờ được cảnh báo; kiểm thử đã phát hiện đúng lỗi này. Vì vậy độ lệch chuẩn được đặt sàn rất nhỏ và z được chặn trong [−10, 10]."),
+  H2("5.3. Vì sao so sánh theo lịch sử từng mã — bằng chứng từ dữ liệu"),
+  P("Mặt cắt VN30 cuối phiên 05/11/2026 (Hình 2) cho thấy **25/30 mã có spread đúng 1 bước giá**. Spread tính theo bps vì vậy chủ yếu do tỷ lệ bước giá/giá quyết định. SHB (giá 10.700đ) có spread 46,8 bps dù sổ lệnh **sâu nhất rổ (109,5 tỷ đ)**, còn VJC (135.900đ) chỉ 7,4 bps. Hệ quả là tương quan giữa spread (bps) và độ sâu là **+0,23** (ngược trực giác), nhưng giữa spread (bước giá) và độ sâu là **−0,21** (đúng trực giác: sổ lệnh mỏng thì spread giãn). Những mã thực sự giãn spread là VIC (9 bước), GAS (4), SAB (3), MCH và VPL (2). Kết luận phương pháp: **không xếp hạng thanh khoản giữa các mã bằng spread bps thô**; sản phẩm dùng z-score theo lịch sử từng mã và hiển thị thêm cột bước giá."),
+  ...IMG("fig_cross_section.png", 560, "Hình 2. OBI và spread của 30 mã VN30 cuối phiên 05/11/2026 (kích thước = độ sâu)"),
+  H2("5.4. Thiết kế kiểm chứng khả năng dự báo của OBI"),
+  P("Giả thuyết kiểm định: OBI tại t có cùng dấu với lợi suất giá giữa từ t đến t + h (h = 12 quan sát ≈ 1 phút). Dữ liệu được **chia theo thời gian**: 70% đầu là tập huấn luyện, 30% sau là tập kiểm tra; không xáo trộn. Thước đo trên tập kiểm tra gồm tương quan OBI–lợi suất và **tỷ lệ đúng hướng** (bỏ các quan sát giá không đổi), so với mức cơ sở 0,5. Không có tham số nào được tối ưu trên tập kiểm tra, nên nguy cơ quá khớp thấp. Dù vậy kết quả vẫn có thể thay đổi theo giai đoạn thị trường, và tương quan không chứng minh quan hệ nhân quả."),
+
+  H1("6. Triển khai sản phẩm"),
+  P("Dashboard được chạy thử trên Google Chrome tại http://localhost:8501 (Hình 3, 5, 6). Giao diện đáp ứng đủ yêu cầu ở mục 6 của đề:"),
+  TABLE(["Yêu cầu đề bài", "Thể hiện trên dashboard"], [
+    ["Tên, mục tiêu, người dùng", "Tiêu đề và dòng mô tả; ghi rõ \"không phải khuyến nghị đầu tư\""],
+    ["Thời điểm cập nhật, trạng thái kết nối", "Giờ cập nhật (giờ VN), phiên, trạng thái dữ liệu (đang cập nhật/cũ/đóng cửa), trạng thái kết nối NEO API của bộ thu"],
+    ["≥ 3 chỉ số tổng hợp", "Spread trung vị, độ sâu tổng, OBI trung bình, khối ngoại ròng, dòng VN30 và độ rộng thị trường"],
+    ["≥ 2 dạng trực quan", "Bảng xếp hạng có thanh OBI, biểu đồ cột OBI xếp theo giá trị, 4 đồ thị thời gian theo mã"],
+    ["Bộ lọc", "Phiên giao dịch, khung giờ, mã, cửa sổ z-score, ngưỡng cảnh báo, tầm dự báo"],
+    ["Khu vực phân tích/cảnh báo", "Xếp hạng rủi ro, bảng cảnh báo, mục kiểm chứng ngoài mẫu"],
+    ["Phương pháp và giới hạn", "Mục \"Phương pháp & giới hạn\" (công thức, ngưỡng, hạn chế)"],
+    ["Xử lý không có dữ liệu/lỗi", "Thông báo khi chưa có CSDL hoặc không có quan sát; khung đỏ khi bộ thu gặp lỗi API (Hình 6); dữ liệu cũ được ghi rõ là cũ"],
+  ], [3200, 6438]),
+  ...IMG("fig_dashboard_top.jpg", 600, "Hình 3. Dashboard: trạng thái, chỉ số tổng hợp, xếp hạng rủi ro thanh khoản, cảnh báo và OBI theo mã"),
+  P("**Cài đặt và chạy** (chi tiết trong README.md): cài thư viện bằng pip install -r requirements.txt, sao chép .env.example thành .env và điền tài khoản; thu dữ liệu bằng python -m src.data.collector; mở giao diện bằng streamlit run src/app/dashboard.py; kiểm thử bằng python -m pytest."),
+
+  H1("7. Kiểm thử và kết quả"),
+  H2("7.1. Kiểm thử tự động (pytest): 9/9 đạt"),
+  TABLE(["Kiểm thử", "Nội dung kiểm tra"], [
+    ["test_to_num…", "Chuỗi giá \"20550.0\" → số; \"ATO\", \"\", None → rỗng"],
+    ["test_basic_formulas", "Mid, spread, OBI, độ sâu, khối ngoại ròng đúng công thức trên ví dụ tính tay"],
+    ["test_invalid_book…, test_zero_volume…", "Thiếu giá, giá chéo, KL = 0 → NaN, không sinh số rác"],
+    ["test_rolling_z_has_no_lookahead", "Thêm dữ liệu tương lai không làm thay đổi z quá khứ; cú nhảy được phát hiện"],
+    ["test_alerts_and_validation…", "Cú giãn spread sinh cảnh báo; kiểm chứng train/test chạy đầu-cuối"],
+    ["test_spread_in_ticks…", "Bước giá HOSE (10/50/100đ) ở các ngưỡng giá; SHB = 1 bước dù > 46 bps"],
+    ["test_dedup_malformed_and_types", "Bỏ bản ghi lặp, bỏ dòng thiếu mã, trùng khóa không gây lỗi, múi giờ +07:00"],
+    ["test_status_roundtrip", "Bảng trạng thái chỉ giữ trạng thái kết nối mới nhất"],
+  ], [3400, 6238]),
+  H2("7.2. Kịch bản lỗi với API thật (05/11/2026)"),
+  TABLE(["Mã", "Tình huống", "Kết quả quan sát"], [
+    ["TC1", "Sai mật khẩu", "Báo lỗi rõ ràng (IABERR202), không treo (0,4 s)"],
+    ["TC2", "Mất kết nối (host không tồn tại)", "Thử lại 3 lần với backoff, rồi báo lỗi (14,3 s); bộ thu vẫn chạy"],
+    ["TC3", "Token hỏng giữa chừng", "Tự đăng nhập lại và lấy đủ 30 mã (0,5 s)"],
+    ["TC4", "Tham số sai (mã chỉ số không tồn tại)", "API trả danh sách rỗng; hệ thống lưu 0 dòng, không lỗi"],
+    ["TC5", "Thu 2 lần liên tiếp khi dữ liệu không đổi", "Lần 1 lưu 30 mã + 1 chỉ số; lần 2 lưu 0 (không lặp)"],
+    ["TC6", "Ghi trạng thái cho dashboard", "Bảng collector_status cập nhật; dashboard hiện 🟢 OK / 🔴 Lỗi"],
+    ["TC7", "Gọi dồn 10 request", "4,02 req/s < giới hạn 5 req/s"],
+  ], [800, 3600, 5238]),
+  P("**Hai lỗi thật được phát hiện nhờ kiểm thử và đã sửa:** (1) z-score bằng NaN khi spread đứng yên, làm mất cảnh báo giãn spread; (2) client không tự đăng nhập lại khi HTTP 401 không kèm mã lỗi (TC3 thất bại trước khi sửa). Ngoài ra, khi chạy thử trên Chrome đã phát hiện và sửa trục thời gian hiển thị theo định dạng 12 giờ (19:23 hiện thành 07:23).", { spacing: { before: 120, after: 100, line: 300 } }),
+  H2("7.3. Đối chiếu dữ liệu với nguồn độc lập"),
+  P("Snapshot của bộ thu lúc 19:27:25 ngày 05/11/2026 được đối chiếu với bảng giá trên nền tảng NEO Invest (web, đọc trên Chrome) cho 30 mã × 10 trường (giá khớp, Bid1/Ask1 và khối lượng, Bid2, Ask3 và khối lượng, tổng khối lượng): **khớp 300/300 ô, lệch 0**. Các chỉ báo được tính tay cho ACB: Bid1 = 20.550, Ask1 = 20.600 nên spread = 50 / 20.575 × 10⁴ = 24,30 bps, trùng giá trị hiển thị. Chỉ số VN30 do API trả (1.865,23; +0,17%; tăng 14/giảm 12/đứng 4) cũng khớp với chuỗi intraday (Hình 4, 348 điểm từ 09:00:55 đến 15:05:05)."),
+  ...IMG("fig_vn30_intraday.png", 520, "Hình 4. VN30 trong phiên 05/11/2026 lấy từ NEO API (intradayMarketIndex)"),
+  H2("7.4. Kết quả định lượng ban đầu (phiên 05/11/2026, cuối phiên)"),
+  TABLE(["Chỉ báo (30 mã)", "Trung bình", "Trung vị", "Nhỏ nhất", "Lớn nhất"], [
+    ["Spread (bps)", "22,76", "19,80", "7,36 (VJC)", "53,48 (GAS)"],
+    ["Spread (bước giá)", "1,5", "1", "1 (25 mã)", "9 (VIC)"],
+    ["Độ sâu 3 mức (tỷ đ)", "24,30", "14,64", "1,03", "109,50 (SHB)"],
+    ["OBI", "+0,14", "+0,23", "−1,00 (TCX)", "+0,93 (SAB)"],
+    ["Khối ngoại ròng (tỷ đ)", "−11,49", "−8,88", "−88,24", "+101,55"],
+  ], [2638, 1750, 1750, 1750, 1750]),
+  P("Kết quả cho phép đọc nhanh trạng thái cuối phiên: tổng độ sâu 3 mức của rổ là 729 tỷ đồng; khối ngoại bán ròng 344,8 tỷ đồng trên rổ; 18/30 mã nghiêng về phía mua trên sổ lệnh. Các giá trị OBI cực đoan (TCX = −1,00) xảy ra khi một phía gần như trống, và cần được đọc cùng độ sâu. **Kết quả kiểm chứng dự báo của OBI và tần suất cảnh báo chưa có**, vì hai phần này cần dữ liệu nhiều phiên; chúng sẽ được bổ sung vào bản cập nhật của báo cáo khi đủ ≥ 5 phiên. Báo cáo không trình bày số liệu mô phỏng như kết quả thật.", { spacing: { before: 120, after: 100, line: 300 } }),
+  ...IMG("fig_dashboard_timeseries.jpg", 600, "Hình 5. Diễn biến theo mã (giờ VN) và mục kiểm chứng ngoài mẫu; hiện báo \"chưa đủ dữ liệu\" thay vì kết luận vội"),
+  ...IMG("fig_dashboard_error.jpg", 600, "Hình 6. Trạng thái lỗi: bộ thu không gọi được NEO API → khung đỏ, chỉ báo đánh dấu dữ liệu cũ (thử trên bản sao CSDL)"),
+
+  H1("8. Hạn chế và sử dụng có trách nhiệm"),
+  B("**Dữ liệu:** chỉ có 3 mức giá; snapshot 5 giây nên bỏ sót biến động nhanh hơn; lệnh trên sổ có thể bị hủy trước khi khớp (spoofing); phiên ATO/ATC không có Bid/Ask liên tục nên chỉ báo để trống. Đến ngày viết báo cáo mới có 1 phiên dữ liệu."),
+  B("**Mô hình:** z-score giả định phân phối ổn định trong cửa sổ trượt; phân phối spread rời rạc (theo bước giá) và đuôi dày, nên ngưỡng 2σ chỉ là xấp xỉ. Điểm rủi ro là chỉ báo tương đối, không phải xác suất."),
+  B("**Rủi ro diễn giải:** OBI dương không có nghĩa giá sẽ tăng; tương quan, nếu có, có thể không ổn định. Sản phẩm không dùng để tự động mua/bán."),
+  B("**Bảo mật và quyền riêng tư:** tài khoản và mật khẩu chỉ nằm trong .env (đã thêm vào .gitignore, không có trong repo; đã quét repo không thấy thông tin xác thực); token không bao giờ được in ra; repo để private; NEO API chỉ nhận kết nối từ IP đã khai báo. Sản phẩm không đọc dữ liệu tài khoản hay danh mục cá nhân."),
+  B("**Giao dịch:** dự án **không gọi** API đặt, sửa hay hủy lệnh. VPBankS cho biết NEO API chưa có môi trường thử nghiệm riêng và lệnh qua API là lệnh thật."),
+  B("**Vận hành:** IP mạng nhà là IP động; khi IP đổi, API trả 401 và bộ thu ghi rõ IP hiện tại vào log. Muốn chạy ổn định nhiều phiên nên dùng máy chủ có IP tĩnh."),
+
+  H1("9. Hướng phát triển"),
+  B("Chuyển sang luồng WebSocket stockInfo khi xác nhận được phản hồi xác thực trong giờ giao dịch, để giảm độ trễ và tải REST."),
+  B("Bổ sung độ đo trượt giá kỳ vọng cho lệnh có quy mô cho trước (đi qua 3 mức giá) và chỉ báo Kyle's lambda từ khối lượng khớp."),
+  B("Ngưỡng cảnh báo theo phân vị thực nghiệm của từng mã (thay cho 2σ) khi đủ dữ liệu; theo dõi tỷ lệ cảnh báo thực tế so với kỳ vọng 5%."),
+  B("Đánh giá OBI trên ≥ 10 phiên với nhiều tầm dự báo, đối chứng bằng hoán vị (permutation test); đẩy cảnh báo qua email/Telegram."),
+
+  H1("10. Kết luận"),
+  P("Sản phẩm biến dữ liệu sổ lệnh thô từ NEO API thành câu trả lời trực tiếp cho nhà đầu tư cá nhân: mã nào lúc này đắt hay rẻ để giao dịch, sổ lệnh dày hay mỏng, và áp lực đang nghiêng về phía nào, với mức bình thường được đo theo lịch sử của chính từng mã. NEO API là nguồn dữ liệu cốt lõi, chuỗi xử lý có thể tái lập, và chất lượng dữ liệu được kiểm chứng (khớp 300/300 ô với bảng giá). **Bài học tài chính:** spread theo bps không so sánh được giữa các mã vì bước giá; phải chuẩn hóa theo bước giá hoặc theo lịch sử của từng mã. **Bài học kỹ thuật:** tài liệu API có thể khác thực tế (giao thức, header, thời hạn token, mã lỗi), nên mọi giả định cần được kiểm thử với API thật, và kiểm thử tự động đã bắt được những lỗi khó thấy bằng mắt."),
+
+  new Paragraph({ children: [new PageBreak()] }),
+  H1("Phụ lục"),
+  H2("A. Cấu trúc mã nguồn"),
+  ...["neo-liquidity-radar/", "├── README.md, requirements.txt, .env.example, .gitignore", "├── src/neo_api/client.py      kết nối, xác thực, giới hạn tần suất",
+    "├── src/data/collector.py      vòng thu dữ liệu", "├── src/data/store.py          chuẩn hóa, SQLite, trạng thái", "├── src/finance/indicators.py  chỉ báo, z-score, cảnh báo, kiểm chứng",
+    "├── src/app/dashboard.py       giao diện Streamlit", "├── tests/                     9 kiểm thử pytest", "├── scripts/test_neo_login.py, test_neo_ws.py  kiểm tra kết nối",
+    "├── data_sample/               phản hồi API thật (JSON)", "├── docs/neo_api_notes.md     ghi chú kỹ thuật NEO API", "└── report/                    báo cáo, hình, dữ liệu đối chiếu"].map(CODE),
+  SP(),
+  H2("B. Lệnh chạy nhanh"),
+  ...["python -m pip install -r requirements.txt", "python scripts/test_neo_login.py        # kiểm tra kết nối",
+    "python -m src.data.collector            # thu dữ liệu (8:55–15:05, T2–T6)", "streamlit run src/app/dashboard.py      # giao diện",
+    "python -m pytest -q                     # kiểm thử"].map(CODE),
+  SP(),
+  H2("C. Tài liệu tham khảo"),
+  B("VPBankS. NEO API Docs (Introduction, Overview, Authentication, Stock detail, Market stream). neoinvest.vpbanks.com.vn/neo-openapi/docs, truy cập 04–05/11/2026."),
+  B("VPBankS. Thông báo ra mắt NEO API, 12/10/2026. vpbanks.com.vn/post/neo-invest-neo-api."),
+  B("Roll, R. (1984). A simple implicit measure of the effective bid-ask spread. Journal of Finance, 39(4)."),
+  B("Kyle, A. S. (1985). Continuous auctions and insider trading. Econometrica, 53(6)."),
+  B("Amihud, Y., & Mendelson, H. (1986). Asset pricing and the bid-ask spread. Journal of Financial Economics, 17(2)."),
+  B("Cont, R., Kukanov, A., & Stoikov, S. (2014). The price impact of order book events. Journal of Financial Econometrics, 12(1)."),
+  H2("D. Liêm chính học thuật và sử dụng công cụ AI"),
+  P("Sinh viên sử dụng trợ lý AI (Claude, Anthropic) để hỗ trợ đọc tài liệu API, lập trình, kiểm thử và biên tập báo cáo. Mọi số liệu trong báo cáo được lấy từ dữ liệu thật của NEO API do chương trình thu thập, kèm tệp đối chiếu (report/assets/board_neoinvest_20261105.csv, crosscheck.txt) và log kiểm thử. Sinh viên chịu trách nhiệm toàn bộ nội dung và có thể giải thích mã nguồn, công thức và các quyết định thiết kế. Sản phẩm không dùng mô hình ngôn ngữ để sinh nhận định thị trường."),
+];
+
+const doc = new Document({
+  creator: "Lê Bảo Châu", title: "Báo cáo đồ án NEO API - Ra-đa Thanh khoản VN30",
+  styles: {
+    default: { document: { run: { font: FONT, size: 24 } } },
+    paragraphStyles: [
+      { id: "Heading1", name: "Heading 1", basedOn: "Normal", next: "Normal", quickFormat: true,
+        run: { font: FONT, size: 30, bold: true, color: "1F3864" }, paragraph: { spacing: { before: 280, after: 120 }, keepNext: true, outlineLevel: 0 } },
+      { id: "Heading2", name: "Heading 2", basedOn: "Normal", next: "Normal", quickFormat: true,
+        run: { font: FONT, size: 26, bold: true, color: "2F5496" }, paragraph: { spacing: { before: 200, after: 80 }, keepNext: true, outlineLevel: 1 } },
+    ],
+  },
+  numbering: { config: [
+    { reference: "bul", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT,
+      style: { paragraph: { indent: { left: 500, hanging: 260 } } } }] },
+    { reference: "num", levels: [{ level: 0, format: LevelFormat.DECIMAL, text: "%1.", alignment: AlignmentType.LEFT,
+      style: { paragraph: { indent: { left: 500, hanging: 300 } } } }] },
+  ] },
+  sections: [{
+    properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+    footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER,
+      children: [new TextRun({ children: [PageNumber.CURRENT], size: 20 })] })] }) },
+    children: [...cover, ...body],
+  }],
+});
+
+const out = process.argv[2] || path.join(__dirname, "MSSV_LeBaoChau_BaoCao.docx");
+Packer.toBuffer(doc).then((buf) => { fs.writeFileSync(out, buf); console.log("Đã tạo", out); });

@@ -1,0 +1,30 @@
+{
+ "status": 1,
+ "code": "NEOINP000000",
+ "message": "Successfully retrieved market index detail",
+ "timestamp": "2026-11-05 19:19:55",
+ "data": [
+  {
+   "indexCode": "VN30",
+   "indexValue": 1865.23,
+   "prevIndexValue": 1862.07,
+   "indexColor": "up",
+   "indexChange": 3.16,
+   "indexPercentChange": 0.17,
+   "sumVolume": 267653620,
+   "sumValue": 8129528111950,
+   "totalTrading": 0,
+   "totalVolume": 267653620,
+   "totalValue": 8129528111950,
+   "marketStatus": "C",
+   "advances": 14.0,
+   "declines": 12.0,
+   "noChange": 4.0,
+   "numberOfCe": 0.0,
+   "numberOfFl": 0.0,
+   "indexTime": "15:05:05",
+   "oddLotTotalValue": 0,
+   "oddLotTotalVolume": 0
+  }
+ ]
+}
