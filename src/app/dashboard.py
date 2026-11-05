@@ -12,7 +12,8 @@ import streamlit as st
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from src.data.store import VN_TZ, load, load_status  # noqa: E402
-from src.finance.indicators import add_microstructure, alerts, liquidity_risk, obi_predictive_test  # noqa: E402
+from src.finance.indicators import (add_microstructure, alerts, est_slippage, liquidity_risk,  # noqa: E402
+                                    obi_predictive_test)
 
 DB = os.getenv("NEO_DB", "data/neo.db")
 st.set_page_config(page_title="Ra-đa Thanh khoản VN30", page_icon="📡", layout="wide")
@@ -182,6 +183,50 @@ with right:
         tooltip=["symbol", alt.Tooltip("OBI:Q", format="+.2f")]), width="stretch")
     st.caption("🟩 Xanh: khối lượng chờ mua > chờ bán (nghiêng mua) · 🟥 Đỏ: nghiêng bán.")
 
+# ---- Trượt giá ước tính & room ngoại ----
+sl, rm = st.columns([3, 2])
+with sl:
+    st.subheader("💸 Trượt giá ước tính khi khớp ngay")
+    i1, i2 = st.columns([1, 1])
+    notional = i1.number_input("Giá trị lệnh (tỷ đồng)", 0.1, 50.0, 1.0, 0.5)
+    side = i2.radio("Chiều lệnh", ["Mua", "Bán"], horizontal=True)
+    e = est_slippage(latest, notional, "buy" if side == "Mua" else "sell")
+    e["cost_mn"] = e["slip_bps"] / 1e4 * notional * 1e3  # chi phí trượt giá (triệu đồng)
+    tbl = pd.DataFrame({"Giá giữa": latest["mid"], "Giá TB ước tính": e["avg_price"], "Trượt giá (bps)": e["slip_bps"],
+                        "Chi phí (triệu đ)": e["cost_mn"], "% khớp trong 3 mức": e["fill_pct"]}).rename_axis("Mã")
+    # Mã khớp không hết trong 3 mức lên đầu (trượt giá thật còn lớn hơn số hiển thị), sau đó theo trượt giá giảm dần
+    tbl = tbl.sort_values(["% khớp trong 3 mức", "Trượt giá (bps)"], ascending=[True, False])
+    st.dataframe(tbl.style
+                 .format({"Giá giữa": "{:,.0f}", "Giá TB ước tính": "{:,.0f}", "Trượt giá (bps)": "{:.1f}",
+                          "Chi phí (triệu đ)": "{:,.1f}", "% khớp trong 3 mức": "{:.0f}%"}, na_rep="—")
+                 .background_gradient(subset=["Trượt giá (bps)"], cmap="YlOrRd", vmin=0)
+                 .background_gradient(subset=["Chi phí (triệu đ)"], cmap="Oranges", vmin=0)
+                 .map(lambda v: f"background-color:{RED}88;color:#fff;font-weight:700" if v < 100 else
+                      f"background-color:{GREEN}44", subset=["% khớp trong 3 mức"]),
+                 width="stretch", height=360)
+    n_part = int((e["fill_pct"] < 100).sum())
+    st.caption(f"Mua quét Ask1→Ask3, bán quét Bid1→Bid3; trượt giá so với giá giữa (đã gồm nửa spread), chưa gồm phí/thuế. "
+               f"**{n_part} mã** không đủ độ sâu 3 mức cho lệnh {notional:g} tỷ (ô đỏ): trượt giá thực tế còn LỚN HƠN số hiển thị.")
+with rm:
+    st.subheader("🌏 Room ngoại đã sử dụng")
+    room = latest["room_used_pct"].rename("Đã dùng (%)").reset_index()
+    missing = room.loc[room["Đã dùng (%)"].isna(), "symbol"].tolist()
+    room = room.dropna()
+    st.altair_chart(alt.Chart(room).mark_bar(cornerRadius=3).encode(
+        y=alt.Y("symbol:N", sort="-x", title=None),
+        x=alt.X("Đã dùng (%):Q", scale=alt.Scale(domain=[0, 100]), title="Room ngoại đã dùng (%)"),
+        color=alt.Color("Đã dùng (%):Q", scale=alt.Scale(scheme="redyellowgreen", domain=[100, 0]), legend=None),
+        tooltip=["symbol", alt.Tooltip("Đã dùng (%):Q", format=".1f")])
+        + alt.Chart(pd.DataFrame({"x": [95]})).mark_rule(color=RED, strokeDash=[4, 4]).encode(x=alt.X("x:Q", title="Room ngoại đã dùng (%)")),
+        width="stretch")
+    near = room[room["Đã dùng (%)"] >= 90].sort_values("Đã dùng (%)", ascending=False)
+    if not near.empty:
+        st.markdown("".join(f'<span class="chip" style="--c:{RED if r["Đã dùng (%)"] >= 95 else AMBER}">'
+                            f'<b>{r["symbol"]}</b> · room ngoại đã dùng {r["Đã dùng (%)"]:.1f}%</span>'
+                            for _, r in near.iterrows()), unsafe_allow_html=True)
+    st.caption("Room đã dùng = 1 − room còn lại / tổng room. Gần 100% (vạch đỏ 95%): NĐT nước ngoài gần như không mua "
+               "thêm được → cầu ngoại bị chặn. " + (f"Không có/bất thường dữ liệu room: {', '.join(missing)}." if missing else ""))
+
 # ---- Diễn biến theo thời gian ----
 st.subheader("⏱️ Diễn biến trong phiên")
 sym = st.selectbox("Mã", sorted(latest.index))
@@ -225,6 +270,8 @@ with st.expander("Phương pháp & giới hạn"):
   **Spread (bước giá)** = (Ask1 − Bid1) / bước giá HOSE (10/50/100đ): mã giá thấp có bps cao chỉ vì bước giá lớn
   so với giá, nên so sánh giữa các mã cần xem cả hai cột; điểm rủi ro dùng z-score theo lịch sử *từng mã* nên không bị lệch.
 - **Độ sâu** = Σ giá × khối lượng ở 3 mức mua + 3 mức bán — khả năng hấp thụ lệnh lớn.
+- **Trượt giá ước tính** = (giá khớp TB khi quét sổ lệnh / giá giữa − 1) × 10.000 cho lệnh X tỷ đồng; giả định sổ lệnh đứng yên, bỏ qua lô 100 cp, phí, thuế. Nếu lệnh lớn hơn 3 mức hiển thị thì chỉ là cận dưới.
+- **Room ngoại đã dùng** = 1 − room còn lại / tổng room (dữ liệu room âm/thiếu → để trống).
 - **OBI** = (ΣKL mua − ΣKL bán) / (ΣKL mua + ΣKL bán) ∈ [−1, 1] — áp lực cung–cầu trên sổ lệnh.
 - **z-score** so với N quan sát *trước đó* của cùng mã (không dùng dữ liệu tương lai). Cảnh báo khi |z| > ngưỡng
   (mặc định 2 ≈ 5% quan sát nếu phân phối gần chuẩn). **Điểm rủi ro** = z(spread) − z(độ sâu).

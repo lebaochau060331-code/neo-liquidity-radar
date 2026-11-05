@@ -37,7 +37,42 @@ def add_microstructure(df):
     tot = bid_vol + ask_vol
     d["obi"] = ((bid_vol - ask_vol) / tot.replace(0, np.nan)).where(valid)
     d["foreign_net_bn"] = (d["f_buy_val"] - d["f_sell_val"]) / 1e9
+    if {"f_remain", "f_room"} <= set(d.columns):
+        # Room ngoại đã dùng = 1 - room còn lại / tổng room (%). Gần 100% -> NĐT nước ngoài khó mua thêm
+        # Dữ liệu thật có bất thường (05/11/2026: GVR room còn lại ÂM và thiếu tổng room; MWG thiếu room còn lại)
+        # -> chỉ tính khi 0 <= còn lại <= tổng room > 0, còn lại để NaN, không đoán.
+        ok = (d["f_room"] > 0) & (d["f_remain"] >= 0) & (d["f_remain"] <= d["f_room"])
+        d["room_used_pct"] = ((1 - d["f_remain"] / d["f_room"]) * 100).where(ok)
     return d
+
+
+def est_slippage(df, notional_bn=1.0, side="buy"):
+    """Trượt giá ước tính khi khớp NGAY một lệnh trị giá `notional_bn` tỷ đồng bằng cách quét sổ lệnh.
+
+    Mua quét Ask1 -> Ask3, bán quét Bid1 -> Bid3. Với mỗi mức: lấy tối đa giá×KL của mức đó cho đến khi đủ tiền.
+      avg_price = tiền đã khớp / số cổ phiếu khớp
+      slip_bps  = (avg_price / mid - 1) × 10.000 (mua)  hoặc  (1 - avg_price / mid) × 10.000 (bán)
+                  -> chi phí so với giá giữa, đã gồm nửa spread.
+      fill_pct  = % giá trị lệnh khớp được trong 3 mức hiển thị. < 100% nghĩa là lệnh lớn hơn độ sâu nhìn thấy:
+                  slip_bps khi đó chỉ là CẬN DƯỚI (phần còn lại phải khớp ở giá xấu hơn mức 3).
+    Giả định: sổ lệnh đứng yên trong lúc khớp, bỏ qua lô 100 cổ phiếu, phí và thuế.
+    """
+    levels = ASKS if side == "buy" else BIDS
+    P = np.column_stack([df[p].to_numpy(float) for p, _ in levels])
+    V = np.column_stack([df[v].to_numpy(float) for _, v in levels])
+    P, V = np.nan_to_num(P), np.nan_to_num(V)
+    remaining = np.full(len(df), notional_bn * 1e9)
+    spent, shares = np.zeros(len(df)), np.zeros(len(df))
+    for k in range(P.shape[1]):
+        take = np.minimum(remaining, P[:, k] * V[:, k])
+        spent += take
+        shares += np.divide(take, P[:, k], out=np.zeros_like(take), where=P[:, k] > 0)
+        remaining -= take
+    avg = np.divide(spent, shares, out=np.full_like(spent, np.nan), where=shares > 0)
+    mid = df["mid"].to_numpy(float) if "mid" in df else ((df["bid1"] + df["ask1"]) / 2).to_numpy(float)
+    slip = (avg / mid - 1) * 1e4 if side == "buy" else (1 - avg / mid) * 1e4
+    return pd.DataFrame({"avg_price": avg, "slip_bps": slip, "fill_pct": spent / (notional_bn * 1e9) * 100},
+                        index=df.index)
 
 
 def rolling_z(df, col, window=60, min_periods=20):

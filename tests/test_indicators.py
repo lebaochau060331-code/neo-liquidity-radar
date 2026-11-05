@@ -68,3 +68,26 @@ def test_spread_in_ticks_separates_tick_effect():
     r = add_microstructure(book(bid1=10650.0, ask1=10700.0)).iloc[0]
     assert r.spread_ticks == 1 and r.spread_bps > 46
     assert list(hose_tick(__import__("numpy").array([9990, 10000, 49950, 50000]))) == [10, 50, 50, 100]
+
+
+def test_slippage_walks_the_book():
+    from src.finance.indicators import est_slippage
+    # Ask1 101 x 1.000cp = 101.000đ; Ask2 102 x 1.000cp = 102.000đ; mid = 100,5
+    b = add_microstructure(book(ask1=101.0, askv1=1000, ask2=102.0, askv2=1000, ask3=103.0, askv3=1000))
+    e = est_slippage(b, notional_bn=150_000 / 1e9, side="buy").iloc[0]  # lệnh 150.000đ
+    shares = 1000 + 49_000 / 102  # hết mức 1, thêm 49.000đ ở mức 2
+    assert abs(e.avg_price - 150_000 / shares) < 1e-9
+    assert abs(e.slip_bps - (e.avg_price / 100.5 - 1) * 1e4) < 1e-9 and e.fill_pct == 100
+    small = est_slippage(b, notional_bn=1_000 / 1e9, side="buy").iloc[0]  # lệnh nhỏ: khớp hết ở Ask1
+    assert small.avg_price == 101 and abs(small.slip_bps - (101 / 100.5 - 1) * 1e4) < 1e-9
+    big = est_slippage(b, notional_bn=1.0, side="buy").iloc[0]  # 1 tỷ > độ sâu 306.000đ -> khớp một phần
+    assert abs(big.fill_pct - 306_000 / 1e9 * 100) < 1e-9
+    sell = est_slippage(b, notional_bn=1_000 / 1e9, side="sell").iloc[0]  # bán quét Bid1 = 100
+    assert sell.avg_price == 100 and sell.slip_bps > 0
+
+
+def test_room_used_and_bad_room_data():
+    d = add_microstructure(pd.concat([book(f_remain=25.0, f_room=100.0), book(f_remain=-5.0, f_room=np.nan),
+                                      book(f_remain=np.nan, f_room=100.0)], ignore_index=True))
+    assert d["room_used_pct"].iloc[0] == 75
+    assert d["room_used_pct"].iloc[1:].isna().all()  # room âm / thiếu -> NaN, không đoán
