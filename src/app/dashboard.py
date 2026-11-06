@@ -133,7 +133,8 @@ if idx is not None and not idx.empty:
 left, right = st.columns([3, 2])
 with left:
     st.subheader("🏆 Xếp hạng rủi ro thanh khoản")
-    rank = latest[["close", "spread_bps", "spread_ticks", "depth_bn", "obi", "foreign_net_bn", "risk_score"]]
+    # Điểm rủi ro là căn cứ xếp hạng -> đặt cột đầu để luôn thấy, không phải cuộn ngang
+    rank = latest[["risk_score", "close", "spread_bps", "spread_ticks", "depth_bn", "obi", "foreign_net_bn"]]
     no_score = rank["risk_score"].isna().all()
     # Chưa đủ lịch sử để tính z -> tạm xếp theo spread tính bằng BƯỚC GIÁ (so sánh được giữa các mã),
     # cùng số bước thì mã sổ lệnh mỏng hơn xếp trên. Không dùng spread bps thô (bị lệch theo bước giá/giá).
@@ -238,7 +239,9 @@ def line(col, title, color):
     x = alt.X("ts:T", axis=alt.Axis(format="%H:%M", title="Giờ (VN)"))
     y = alt.Y(f"{col}:Q", title=title, scale=alt.Scale(zero=False), axis=alt.Axis(format=",.2~f"))
     base = alt.Chart(s).encode(x=x, y=y)
-    chart = base.mark_line(point=True, color=color, strokeWidth=2.5).encode(
+    # Chỉ vẽ chấm khi ít điểm: cả phiên có hàng nghìn quan sát, chấm sẽ che mất đường
+    point = alt.OverlayMarkDef(color=color) if len(s) < 200 else False
+    chart = base.mark_line(point=point, color=color, strokeWidth=2).encode(
         tooltip=[alt.Tooltip("ts:T", format="%H:%M:%S", title="Giờ"), alt.Tooltip(f"{col}:Q", format=",.2f")])
     if col == "obi":  # chỉ OBI có mốc 0 ý nghĩa -> tô vùng; các chỉ báo khác giữ trục co giãn theo dữ liệu
         chart = base.mark_area(opacity=.25, color=color) + chart + alt.Chart(s).mark_rule(
@@ -260,7 +263,9 @@ with st.expander("Kiểm chứng: OBI có báo trước biến động giá khô
         st.info("Chưa đủ dữ liệu (cần nhiều phiên) để kiểm chứng có ý nghĩa.")
     else:
         st.table(pd.DataFrame(res).T.rename(columns={"n": "Số quan sát", "corr": "Tương quan OBI–lợi suất",
-                                                     "hit_rate": "Tỷ lệ đúng hướng"}))
+                                                     "hit_rate": "Tỷ lệ đúng hướng"})
+                 .style.format({"Số quan sát": "{:,.0f}", "Tương quan OBI–lợi suất": "{:.3f}",
+                                "Tỷ lệ đúng hướng": "{:.1%}"}))
         st.caption("Chia theo thời gian: 70% đầu = train, 30% sau = test. Tỷ lệ đúng hướng ~0.5 nghĩa là không có "
                    "khả năng dự báo. Tương quan trong mẫu nhỏ không chứng minh quan hệ nhân quả.")
 
