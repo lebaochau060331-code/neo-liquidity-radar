@@ -1,0 +1,33 @@
+Phiên LO: {datetime.date(2026, 11, 6): 59448, datetime.date(2026, 11, 9): 56839, datetime.date(2026, 11, 10): 57079, datetime.date(2026, 11, 11): 52672, datetime.date(2026, 11, 13): 52825}
+
+== OBI -> lợi suất mid sau 12 quan sát ==
+Thời gian thực của 12 quan sát: trung vị 73s
+              n    corr  hit_rate
+train  192685.0  0.1370    0.5716
+test    82578.0  0.1813    0.5863
+
+Theo ngày:
+                  n    corr     hit  n_moved
+day                                         
+2026-11-06  58728.0  0.1359  0.5844  22538.0
+2026-11-09  56119.0  0.1529  0.5224  20310.0
+2026-11-10  56359.0  0.1676  0.5981  20744.0
+2026-11-11  51952.0  0.1875  0.5988  16874.0
+2026-11-13  52105.0  0.1860  0.5771  17206.0
+
+Không chồng lấn (mỗi 12 quan sát lấy 1):
+{'n': 23002.0, 'corr': 0.1508, 'hit': 0.5765, 'n_moved': 8137.0}
+h=6: test corr=0.164, hit=0.594
+h=60: test corr=0.197, hit=0.584
+
+== Tần suất cảnh báo |z| > 2.0 trên các dòng LO ==
+Spread giãn (z_spread > 2)      5.96%
+Sổ lệnh mỏng (z_depth < -2)     5.77%
+Áp lực mua (z_obi > 2)          6.15%
+Áp lực bán (z_obi < -2)         6.95%
+Ít nhất 1 cảnh báo             19.55%   (n=278,863)
+Theo ngày (ít nhất 1 cảnh báo): {datetime.date(2026, 11, 6): 0.1953, datetime.date(2026, 11, 9): 0.2016, datetime.date(2026, 11, 10): 0.1911, datetime.date(2026, 11, 11): 0.1964, datetime.date(2026, 11, 13): 0.1932}
+Mã hay giãn spread nhất: {'MWG': 0.0834, 'SAB': 0.0823, 'VPL': 0.08, 'LPB': 0.0747, 'SSB': 0.0737}
+Mã ít nhất: {'VCB': 0.0402, 'VIB': 0.0346, 'SHB': 0.0252}
+Tỷ lệ z_spread bị chặn ở 10 (spread đứng yên rồi giãn): 0.48%
+Tỷ lệ dòng spread đúng 1 bước giá: 87.55%

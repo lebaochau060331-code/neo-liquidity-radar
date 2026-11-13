@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.store import to_num
-from src.finance.indicators import hose_tick, add_microstructure, alerts, liquidity_risk, obi_predictive_test, rolling_z
+from src.finance.indicators import hose_tick, add_microstructure, alerts, liquidity_risk, obi_predictive_test, rolling_z, forward_return
 
 
 def book(**kw):
@@ -61,6 +61,18 @@ def test_alerts_and_validation_run_end_to_end():
     assert "Spread giãn bất thường" in set(a["alert"])
     res = obi_predictive_test(d, horizon=3)
     assert set(res) == {"train", "test"} and res["test"]["n"] > 0
+
+
+def test_forward_return_stays_inside_one_continuous_session():
+    ts = pd.to_datetime(["2026-11-10 11:29:00", "2026-11-10 11:29:30", "2026-11-10 13:00:00",
+                         "2026-11-10 14:29:00", "2026-11-11 09:15:00", "2026-11-11 09:15:30"])
+    df = pd.DataFrame({"symbol": "AAA", "ts": ts, "mid": [100.0, 101, 102, 103, 110, 111],
+                       "session": ["LO", "LO", "LO", "LO", "LO", "ATC"]})
+    r = forward_return(df, horizon=1)["fwd_ret"].tolist()
+    assert abs(r[0] - 0.01) < 1e-12  # 11:29 -> 11:29:30: cùng phiên, cách 30 giây
+    assert np.isnan(r[1])  # qua nghỉ trưa
+    assert np.isnan(r[3])  # 14:29 -> sáng hôm sau: không ghép qua đêm
+    assert len(r) == 5 and np.isnan(r[4])  # dòng ATC bị loại, dòng cuối không có t+1
 
 
 def test_spread_in_ticks_separates_tick_effect():

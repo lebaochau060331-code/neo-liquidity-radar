@@ -108,13 +108,22 @@ def alerts(latest, z=2.0):
     return pd.concat(out, ignore_index=True).sort_values("z", key=abs, ascending=False)
 
 
+def forward_return(df, horizon=12, max_gap="30min"):
+    """Lợi suất mid từ t đến t+horizon quan sát của cùng mã, CHỈ trong phiên khớp lệnh liên tục (LO) của cùng ngày.
+    Cặp (t, t+horizon) cách nhau quá `max_gap` (qua nghỉ trưa, qua đêm) -> NaN, không ghép hai thời điểm xa nhau.
+    """
+    d = df[df["session"] == "LO"].sort_values("ts") if "session" in df else df.sort_values("ts")
+    g = d.groupby(["symbol", d["ts"].dt.date])
+    ret = g["mid"].shift(-horizon) / d["mid"] - 1
+    gap = g["ts"].shift(-horizon) - d["ts"]
+    return d.assign(fwd_ret=ret.where(gap <= pd.Timedelta(max_gap)))
+
+
 def obi_predictive_test(df, horizon=12, train_frac=0.7):
     """Kiểm chứng: OBI tại t có liên hệ với lợi suất mid từ t đến t+horizon quan sát không?
     Chia theo THỜI GIAN (train = 70% đầu, test = 30% sau). Báo cáo tương quan & tỷ lệ đúng hướng trên tập test.
     """
-    d = df.sort_values("ts").copy()
-    d["fwd_ret"] = d.groupby("symbol")["mid"].transform(lambda s: s.shift(-horizon) / s - 1)
-    d = d.dropna(subset=["obi", "fwd_ret"])
+    d = forward_return(df, horizon).dropna(subset=["obi", "fwd_ret"])
     if d.empty:
         return None
     cut = d["ts"].quantile(train_frac)
