@@ -23,32 +23,32 @@ h=6: test corr=0.164, hit=0.594
 h=60: test corr=0.197, hit=0.584
 
 == Điểm rủi ro -> chi phí giao dịch về sau (tập test) ==
-h=12 spread_bps Spearman: điểm rủi ro 0.047 | spread bước giá 0.152 | chi phí hiện tại/mức thường 0.763  (n=82,208)
-      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.05, 1.071, 1.101, 1.112, 1.132]
-      chỉ lúc spread = 1 bước giá: [1.028, 1.037, 1.049, 1.034, 1.028]  (n=72,729)
-h=12 cost       Spearman: điểm rủi ro 0.095 | spread bước giá 0.135 | chi phí hiện tại/mức thường 0.754  (n=82,208)
-      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.042, 1.072, 1.123, 1.131, 1.157]
-      chỉ lúc spread = 1 bước giá: [1.035, 1.061, 1.101, 1.098, 1.115]  (n=72,729)
-h=60 spread_bps Spearman: điểm rủi ro 0.002 | spread bước giá 0.048 | chi phí hiện tại/mức thường 0.686  (n=76,386)
-      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.075, 1.066, 1.09, 1.1, 1.09]
-      chỉ lúc spread = 1 bước giá: [1.062, 1.051, 1.061, 1.058, 1.043]  (n=68,040)
-h=60 cost       Spearman: điểm rủi ro 0.018 | spread bước giá 0.026 | chi phí hiện tại/mức thường 0.504  (n=76,386)
-      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.068, 1.088, 1.119, 1.104, 1.098]
-      chỉ lúc spread = 1 bước giá: [1.064, 1.092, 1.116, 1.091, 1.092]  (n=68,040)
+h=12 spread_bps Spearman: điểm rủi ro 0.053 | spread bước giá 0.152 | chi phí hiện tại/mức thường 0.763  (n=82,208)
+      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.045, 1.066, 1.098, 1.111, 1.147]
+      chỉ lúc spread = 1 bước giá: [1.027, 1.037, 1.048, 1.03, 1.033]  (n=72,729)
+h=12 cost       Spearman: điểm rủi ro 0.120 | spread bước giá 0.135 | chi phí hiện tại/mức thường 0.754  (n=82,208)
+      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.021, 1.065, 1.12, 1.138, 1.18]
+      chỉ lúc spread = 1 bước giá: [1.015, 1.053, 1.101, 1.105, 1.135]  (n=72,729)
+h=60 spread_bps Spearman: điểm rủi ro 0.006 | spread bước giá 0.048 | chi phí hiện tại/mức thường 0.686  (n=76,386)
+      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.072, 1.067, 1.095, 1.095, 1.093]
+      chỉ lúc spread = 1 bước giá: [1.059, 1.053, 1.064, 1.057, 1.044]  (n=68,040)
+h=60 cost       Spearman: điểm rủi ro 0.035 | spread bước giá 0.026 | chi phí hiện tại/mức thường 0.504  (n=76,386)
+      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.056, 1.084, 1.118, 1.111, 1.109]
+      chỉ lúc spread = 1 bước giá: [1.051, 1.085, 1.117, 1.098, 1.103]  (n=68,040)
 
 == Tần suất cảnh báo trên các dòng LO (train = 70% đầu, test = 30% sau) ==
-|z|>2.0 kéo dài 1 qs: train  6.15%  5.81%  5.99%  6.92% 19.54%  | test  5.51%  5.67%  6.53%  7.03% 19.59%
-|z|>2.5 kéo dài 1 qs: train  4.47%  3.12%  3.15%  3.78% 11.57%  | test  4.09%  2.98%  3.61%  3.95% 11.79%
-|z|>3.0 kéo dài 1 qs: train  3.04%  1.76%  1.76%  2.19%  7.07%  | test  2.74%  1.70%  2.07%  2.32%  7.19%
-|z|>2.0 kéo dài 3 qs: train  3.55%  3.71%  3.67%  4.32% 12.17%  | test  3.13%  3.60%  4.22%  4.56% 12.48%
-|z|>2.5 kéo dài 3 qs: train  2.22%  1.69%  1.63%  1.98%  6.08%  | test  2.03%  1.57%  1.99%  2.17%  6.32%
-|z|>3.0 kéo dài 3 qs: train  1.21%  0.78%  0.73%  0.92%  2.96%  | test  1.10%  0.78%  0.93%  1.05%  3.15%
-|z|>2.0 kéo dài 5 qs: train  2.25%  2.42%  2.31%  2.81%  7.96%  | test  1.95%  2.35%  2.83%  3.03%  8.30%
-|z|>2.5 kéo dài 5 qs: train  1.21%  0.90%  0.81%  1.01%  3.26%  | test  1.09%  0.79%  1.05%  1.14%  3.37%
-|z|>3.0 kéo dài 5 qs: train  0.45%  0.29%  0.25%  0.34%  1.13%  | test  0.42%  0.31%  0.35%  0.40%  1.26%
+|z|>2.0 kéo dài 1 qs: train  6.21%  6.08%  6.00%  6.91% 19.71%  | test  5.65%  5.94%  6.58%  7.00% 19.80%
+|z|>2.5 kéo dài 1 qs: train  4.52%  3.30%  3.17%  3.76% 11.71%  | test  4.18%  3.13%  3.64%  3.91% 11.89%
+|z|>3.0 kéo dài 1 qs: train  3.07%  1.87%  1.78%  2.19%  7.17%  | test  2.80%  1.80%  2.09%  2.29%  7.26%
+|z|>2.0 kéo dài 3 qs: train  3.57%  3.90%  3.68%  4.31% 12.29%  | test  3.23%  3.79%  4.25%  4.53% 12.63%
+|z|>2.5 kéo dài 3 qs: train  2.23%  1.79%  1.65%  1.97%  6.16%  | test  2.09%  1.66%  2.01%  2.14%  6.38%
+|z|>3.0 kéo dài 3 qs: train  1.22%  0.84%  0.74%  0.91%  3.02%  | test  1.13%  0.83%  0.93%  1.03%  3.19%
+|z|>2.0 kéo dài 5 qs: train  2.25%  2.55%  2.32%  2.79%  8.03%  | test  2.02%  2.48%  2.83%  3.01%  8.41%
+|z|>2.5 kéo dài 5 qs: train  1.21%  0.95%  0.82%  1.01%  3.31%  | test  1.13%  0.84%  1.05%  1.12%  3.40%
+|z|>3.0 kéo dài 5 qs: train  0.45%  0.31%  0.26%  0.34%  1.15%  | test  0.44%  0.33%  0.34%  0.39%  1.27%
 (cột: Spread giãn bất thường, Sổ lệnh mỏng bất thường, Áp lực MUA bất thường, Áp lực BÁN bất thường, Ít nhất 1)
-Chọn trên train: |z| > 3.0, kéo dài >= 3 quan sát -> test: Spread giãn bất thường 1.10%, Sổ lệnh mỏng bất thường 0.78%, Áp lực MUA bất thường 0.93%, Áp lực BÁN bất thường 1.05%, Ít nhất 1 3.15%
-Theo ngày (ít nhất 1, ngưỡng đã chọn): {datetime.date(2026, 11, 6): 0.0287, datetime.date(2026, 11, 9): 0.0304, datetime.date(2026, 11, 10): 0.0292, datetime.date(2026, 11, 11): 0.0327, datetime.date(2026, 11, 13): 0.0301}
-|z|>2 đơn lẻ, mã hay giãn spread nhất: {'MWG': 0.0834, 'SAB': 0.0823, 'VPL': 0.08} ít nhất: {'VIB': 0.0346, 'SHB': 0.0252}
-Tỷ lệ z_spread bị chặn ở 10: 0.48%
+Chọn trên train: |z| > 3.0, kéo dài >= 3 quan sát -> test: Spread giãn bất thường 1.13%, Sổ lệnh mỏng bất thường 0.83%, Áp lực MUA bất thường 0.93%, Áp lực BÁN bất thường 1.03%, Ít nhất 1 3.19%
+Theo ngày (ít nhất 1, ngưỡng đã chọn): {datetime.date(2026, 11, 6): 0.0285, datetime.date(2026, 11, 9): 0.0311, datetime.date(2026, 11, 10): 0.0293, datetime.date(2026, 11, 11): 0.034, datetime.date(2026, 11, 13): 0.0307}
+|z|>2 đơn lẻ, mã hay giãn spread nhất: {'VPL': 0.0884, 'MWG': 0.0873, 'SAB': 0.0848} ít nhất: {'VIB': 0.0373, 'SHB': 0.0227}
+Tỷ lệ z_spread bị chặn ở 10: 0.49%
 Tỷ lệ dòng spread đúng 1 bước giá: 87.55%

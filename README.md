@@ -34,7 +34,7 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 | Thu dữ liệu (tự chạy trong 8:55–15:05, T2–T6) | `python -m src.data.collector` |
 | Thu 1 lần để thử | `python -m src.data.collector --once` |
 | Dashboard | `streamlit run src/app/dashboard.py` |
-| Kiểm thử (18 kiểm thử, không gọi mạng) | `python -m pytest -q` |
+| Kiểm thử (19 kiểm thử, không gọi mạng) | `python -m pytest -q` |
 | Tái lập số liệu 5 phiên trong báo cáo (mục 7.6) | `python scripts/analyze_sessions.py` → so với `report/assets/analysis_5sessions.txt` |
 | Tái lập đối chiếu 300 ô với bảng giá (mục 7.3) | `python scripts/crosscheck_board.py` |
 | Kịch bản lỗi với API thật (mục 7.2, cần tài khoản) | `python scripts/error_scenarios.py` |
@@ -64,7 +64,7 @@ Mẫu phản hồi API thật: `data_sample/`. Ghi chú kỹ thuật NEO API: `d
 
 - Xếp hạng rủi ro thanh khoản 30 mã VN30 (spread theo bps và theo bước giá, độ sâu 3 mức, OBI, khối ngoại ròng).
 - Cảnh báo bất thường theo z-score so với lịch sử của chính từng mã: mặc định |z| > 3 kéo dài ≥ 3 quan sát
-  (chọn trên 70% dữ liệu đầu; trên 30% sau, 3,2% quan sát có cảnh báo).
+  (chọn trên 70% dữ liệu đầu; trên 30% sau, 3,2% quan sát có cảnh báo). z-score chỉ tính trên phiên LO.
 - Bộ thu báo lỗi (không ghi "OK") khi API trả thiếu mã hoặc khi phiên LO đứng yên ~2 phút (nghi dữ liệu treo).
 - **Trượt giá ước tính** cho lệnh X tỷ đồng (mua quét Ask1→3, bán quét Bid1→3) và % khớp được trong 3 mức.
 - **Room ngoại đã sử dụng** (%) và cảnh báo mã gần hết room.

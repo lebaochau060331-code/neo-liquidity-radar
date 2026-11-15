@@ -85,13 +85,26 @@ def rolling_z(df, col, window=60, min_periods=20):
     return ((df[col] - mean) / std.where(std > 0, 1e-9)).clip(-10, 10)
 
 
+def is_lo(d):
+    """Dòng thuộc phiên khớp lệnh liên tục (LO). Không có cột session (dữ liệu thử) -> coi mọi dòng là LO."""
+    return d["session"].eq("LO") if "session" in d else pd.Series(True, index=d.index)
+
+
 def liquidity_risk(df, window=60):
-    """Điểm rủi ro thanh khoản = z(spread) - z(depth): spread giãn và/hoặc sổ lệnh mỏng bất thường -> điểm cao."""
+    """Điểm rủi ro thanh khoản = z(spread) - z(depth): spread giãn và/hoặc sổ lệnh mỏng bất thường -> điểm cao.
+    z chỉ tính trên phiên LO: sổ lệnh ATO/ATC/thỏa thuận/đóng cửa không liên tục (spread có thể vọt hàng trăm bps),
+    nếu trộn vào cửa sổ sẽ làm sai cả mức "bình thường" lẫn cảnh báo cuối ngày. Dòng ngoài LO -> z = NaN.
+    Thêm spread_rel = spread / mức thường của mã (trung vị các ngày TRƯỚC, phiên LO) -> không nhìn trước."""
     d = df.sort_values("ts").copy()
-    d["z_spread"] = rolling_z(d, "spread_bps", window)
-    d["z_depth"] = rolling_z(d, "depth_bn", window)
-    d["z_obi"] = rolling_z(d, "obi", window)
+    lo = d[is_lo(d)]
+    for col, src in (("z_spread", "spread_bps"), ("z_depth", "depth_bn"), ("z_obi", "obi")):
+        d[col] = rolling_z(lo, src, window).reindex(d.index)
     d["risk_score"] = d["z_spread"] - d["z_depth"]
+    day = d["ts"].dt.date
+    daily = lo.groupby(["symbol", lo["ts"].dt.date])["spread_bps"].median()
+    norm = daily.groupby(level=0).transform(lambda s: s.shift(1).expanding().median())  # chỉ các ngày trước
+    d["spread_norm"] = pd.Series(list(zip(d["symbol"], day)), index=d.index).map(norm)
+    d["spread_rel"] = d["spread_bps"] / d["spread_norm"]
     return d
 
 
@@ -106,19 +119,22 @@ ALERT_Z, ALERT_K = 3.0, 3
 
 
 def alert_flags(d, z=ALERT_Z, k=ALERT_K):
-    """Cờ cảnh báo cho MỌI dòng: |z| vượt ngưỡng liên tục >= k quan sát của cùng mã trong cùng ngày.
-    k > 1 lọc các cú nhiễu chỉ kéo dài 1 snapshot. `d` phải sắp theo thời gian (như đầu ra liquidity_risk)."""
-    keys = [d["symbol"], d["ts"].dt.date]
+    """Cờ cảnh báo cho MỌI dòng: |z| vượt ngưỡng liên tục >= k quan sát của cùng mã trong cùng buổi
+    (sáng/chiều tách riêng -> chuỗi không nối qua nghỉ trưa). k > 1 lọc các cú nhiễu chỉ kéo dài 1 snapshot.
+    `d` phải sắp theo thời gian (như đầu ra liquidity_risk)."""
+    keys = [d["symbol"], d["ts"].dt.date, d["ts"].dt.hour < 12]
     out = {}
     for col, sign, label in ALERT_RULES:
         hit = (d[col] * sign > z).astype(int)
-        run = hit.groupby(keys).rolling(k, min_periods=k).sum().reset_index(level=[0, 1], drop=True)
+        run = hit.groupby(keys).rolling(k, min_periods=k).sum().reset_index(level=[0, 1, 2], drop=True)
         out[label] = run.reindex(d.index).eq(k)
     return pd.DataFrame(out, index=d.index)
 
 
 def alerts(d, z=ALERT_Z, k=ALERT_K):
-    """Cảnh báo tại quan sát MỚI NHẤT của mỗi mã — ngưỡng thống kê về trạng thái, không phải tín hiệu mua/bán."""
+    """Cảnh báo tại quan sát LO MỚI NHẤT của mỗi mã — ngưỡng thống kê về trạng thái, không phải tín hiệu mua/bán.
+    Sau giờ đóng cửa, dòng cuối là sổ lệnh đấu giá/đóng cửa -> bỏ, dùng trạng thái cuối của phiên LO."""
+    d = d[is_lo(d)]
     last = d.groupby("symbol").tail(1)
     f = alert_flags(d, z, k).loc[last.index]
     out = [last.loc[f[label], ["symbol", col]].rename(columns={col: "z"}).assign(alert=label)

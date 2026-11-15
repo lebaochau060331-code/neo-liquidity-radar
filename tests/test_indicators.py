@@ -109,3 +109,25 @@ def test_room_used_and_bad_room_data():
                                       book(f_remain=np.nan, f_room=100.0)], ignore_index=True))
     assert d["room_used_pct"].iloc[0] == 75
     assert d["room_used_pct"].iloc[1:].isna().all()  # room âm / thiếu -> NaN, không đoán
+
+
+def test_lo_only_z_lunch_split_and_prior_day_norm():
+    from src.finance.indicators import alert_flags
+    rows = []
+    for day, base in (("2026-11-10", 1.0), ("2026-11-11", 3.0)):  # ngày 2 spread rộng gấp 3
+        t0 = pd.Timestamp(f"{day} 09:15")
+        for i in range(40):
+            rows.append(book(ts=t0 + pd.Timedelta(seconds=5 * i), ask1=100.0 + base, session="LO"))
+        lunch = pd.Timestamp(f"{day} 11:29:50")  # 2 snapshot giãn trước trưa + 1 sau trưa: không liền mạch
+        rows += [book(ts=lunch + pd.Timedelta(seconds=5 * i), ask1=100.0 + 5 * base, session="LO") for i in range(2)]
+        rows.append(book(ts=pd.Timestamp(f"{day} 13:00:05"), ask1=100.0 + 5 * base, session="LO"))
+        rows.append(book(ts=pd.Timestamp(f"{day} 14:40"), ask1=150.0, session="ATC"))  # sổ đấu giá
+    d = liquidity_risk(add_microstructure(pd.concat(rows, ignore_index=True)))
+    assert d.loc[d["session"] == "ATC", "z_spread"].isna().all()  # ngoài LO không có z
+    assert not alert_flags(d, z=3, k=3)["Spread giãn bất thường"].any()  # chuỗi 2+1 qua nghỉ trưa không đủ 3
+    assert alert_flags(d, z=3, k=2)["Spread giãn bất thường"].any()
+    # dòng cuối là ATC (z = NaN): nếu lấy dòng cuối sẽ không có cảnh báo nào; đúng là lấy dòng LO 13:00:05 (giãn)
+    assert "Spread giãn bất thường" in set(alerts(d, z=3, k=1)["alert"])
+    day1, day2 = (d["ts"].dt.day == 10), (d["ts"].dt.day == 11)
+    assert d.loc[day1, "spread_norm"].isna().all()  # ngày đầu: chưa có ngày trước
+    assert np.allclose(d.loc[day2, "spread_norm"], 1 / 100.5 * 1e4)  # = trung vị LO ngày 1, không dùng ngày 2

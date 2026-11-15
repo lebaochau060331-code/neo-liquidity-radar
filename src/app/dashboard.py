@@ -121,7 +121,10 @@ d = full[(full["ts"].dt.date == day) & (full["ts"].dt.time.between(t0, t1))]
 if d.empty:
     st.info("Không có quan sát nào trong ngày/khung giờ đã chọn.")
     st.stop()
-latest = d.groupby("symbol").tail(1).set_index("symbol")
+# Trạng thái hiện tại = quan sát LO cuối của mỗi mã. Sau 14:30 các dòng ATC/thỏa thuận/đóng cửa không phải sổ lệnh
+# liên tục (spread có thể vọt hàng trăm bps) -> không dùng để xếp hạng/cảnh báo. Mã chưa có dòng LO -> dòng cuối.
+lo_d = d[d["session"] == "LO"]
+latest = pd.concat([lo_d, d[~d["symbol"].isin(lo_d["symbol"])]]).groupby("symbol").tail(1).set_index("symbol")
 
 # ---- Chỉ số tổng hợp ----
 m1, m2, m3, m4 = st.columns(4)
@@ -146,21 +149,29 @@ if idx is not None and not idx.empty:
 left, right = st.columns([3, 2])
 with left:
     st.subheader("🏆 Xếp hạng rủi ro thanh khoản")
-    # Điểm rủi ro là căn cứ xếp hạng -> đặt cột đầu để luôn thấy, không phải cuộn ngang
-    rank = latest[["risk_score", "close", "spread_bps", "spread_ticks", "depth_bn", "obi", "foreign_net_bn"]]
-    no_score = rank["risk_score"].isna().all()
-    # Chưa đủ lịch sử để tính z -> tạm xếp theo spread tính bằng BƯỚC GIÁ (so sánh được giữa các mã),
+    by = st.radio("Xếp theo", ["Điểm rủi ro (mức bất thường)", "Spread so với mức thường"], horizontal=True,
+                  help="Điểm rủi ro = z(spread) − z(độ sâu): lệch so với ~6 phút gần nhất. Spread so với mức thường = "
+                       "spread hiện tại / trung vị LO các ngày trước của chính mã: trên 5 phiên, cách này báo trước "
+                       "chi phí ~1 phút sau tốt hơn hẳn (báo cáo mục 7.6).")
+    # Cột căn cứ xếp hạng đặt đầu để luôn thấy, không phải cuộn ngang
+    rank = latest[["risk_score", "spread_rel", "close", "spread_bps", "spread_ticks", "depth_bn", "obi", "foreign_net_bn"]]
+    key = "risk_score" if by.startswith("Điểm") else "spread_rel"
+    no_score = rank[key].isna().all()
+    # Chưa đủ lịch sử -> tạm xếp theo spread tính bằng BƯỚC GIÁ (so sánh được giữa các mã),
     # cùng số bước thì mã sổ lệnh mỏng hơn xếp trên. Không dùng spread bps thô (bị lệch theo bước giá/giá).
     rank = (rank.sort_values(["spread_ticks", "depth_bn"], ascending=[False, True], na_position="last") if no_score
-            else rank.sort_values("risk_score", ascending=False, na_position="last"))
+            else rank.sort_values(key, ascending=False, na_position="last"))
     view = rank.astype(float).rename_axis("Mã").rename(columns={
         "close": "Giá khớp", "spread_bps": "Spread (bps)", "spread_ticks": "Spread (bước giá)",
-        "depth_bn": "Độ sâu (tỷ đ)", "obi": "OBI", "foreign_net_bn": "NN ròng (tỷ đ)", "risk_score": "Điểm rủi ro"})
+        "depth_bn": "Độ sâu (tỷ đ)", "obi": "OBI", "foreign_net_bn": "NN ròng (tỷ đ)", "risk_score": "Điểm rủi ro",
+        "spread_rel": "Spread / mức thường"})
     fmt = {"Giá khớp": "{:,.0f}", "Spread (bps)": "{:.1f}", "Spread (bước giá)": "{:.0f}",
-           "Độ sâu (tỷ đ)": "{:.1f}", "OBI": "{:+.2f}", "NN ròng (tỷ đ)": "{:+.1f}", "Điểm rủi ro": "{:+.2f}"}
-    if no_score:  # Streamlit hiện NaN thành "None" -> đổi cả cột thành chữ
-        view["Điểm rủi ro"] = "chưa đủ dữ liệu"
-        fmt.pop("Điểm rủi ro")
+           "Độ sâu (tỷ đ)": "{:.1f}", "OBI": "{:+.2f}", "NN ròng (tỷ đ)": "{:+.1f}", "Điểm rủi ro": "{:+.2f}",
+           "Spread / mức thường": "×{:.2f}"}
+    for c, raw_c in (("Điểm rủi ro", "risk_score"), ("Spread / mức thường", "spread_rel")):
+        if rank[raw_c].isna().all():  # Streamlit hiện NaN thành "None" -> đổi cả cột thành chữ
+            view[c] = "chưa đủ dữ liệu"
+            fmt.pop(c)
     sty = (view.style
            .format(fmt, na_rep="—")
            .background_gradient(subset=["Spread (bps)"], cmap="YlOrRd")
@@ -173,17 +184,24 @@ with left:
            .map(lambda v: "" if pd.isna(v) else
                 f"background-color:{GREEN if v > 0 else RED}{int(40 + 180 * min(abs(v) / 50, 1)):02x};color:#fff",
                 subset=["NN ròng (tỷ đ)"]))
-    if not no_score:
+    if not rank["risk_score"].isna().all():
         sty = sty.background_gradient(subset=["Điểm rủi ro"], cmap="RdYlGn_r", vmin=-3, vmax=3)
+    if not rank["spread_rel"].isna().all():
+        sty = sty.background_gradient(subset=["Spread / mức thường"], cmap="RdYlGn_r", vmin=0.5, vmax=1.5)
     st.dataframe(sty, width="stretch", height=420)
-    if no_score:
-        st.caption(f"Đang xếp theo spread (bước giá), rồi độ sâu tăng dần. Điểm rủi ro cần ≥ 20 quan sát trước đó cho mỗi mã; "
-                   f"hiện có {d.groupby('symbol').size().max()}.")
+    t_lo = lo_d["ts"].max()
+    st.caption((f"Trạng thái cuối phiên khớp lệnh liên tục (LO) lúc {t_lo:%H:%M:%S}; sổ lệnh ATC/đóng cửa không dùng để "
+                "xếp hạng. " if pd.notna(t_lo) else "") +
+               ("Chưa đủ lịch sử: tạm xếp theo spread (bước giá), rồi độ sâu tăng dần. Điểm rủi ro cần ≥ 20 quan sát LO "
+                "trước đó; mức thường cần ít nhất 1 ngày trước." if no_score else ""))
 with right:
     st.subheader("🚨 Cảnh báo")
     al = alerts(d, zthr, kpers)
     if al.empty:
-        st.success(f"Không có trạng thái bất thường (|z| > {zthr:g} kéo dài ≥ {kpers} quan sát).")
+        if latest[["z_spread", "z_depth", "z_obi"]].isna().all().all():
+            st.info("Chưa đủ lịch sử phiên LO để tính z-score, nên chưa đánh giá được trạng thái bất thường.")
+        else:
+            st.success(f"Không có trạng thái bất thường (|z| > {zthr:g} kéo dài ≥ {kpers} quan sát).")
     else:
         colors = {"Spread giãn bất thường": RED, "Sổ lệnh mỏng bất thường": AMBER,
                   "Áp lực MUA bất thường": GREEN, "Áp lực BÁN bất thường": RED}
@@ -294,10 +312,13 @@ with st.expander("Phương pháp & giới hạn"):
 - **z-score** so với N quan sát *trước đó* của cùng mã (không dùng dữ liệu tương lai). Mỗi quan sát là một lần
   sổ lệnh thay đổi, nên 60 quan sát ≈ 6 phút (trung vị), dài hơn với mã ít giao dịch.
 - **Cảnh báo** khi |z| > 3 **kéo dài ≥ 3 quan sát liên tiếp** (mặc định). Ngưỡng chọn trên 70% dữ liệu đầu của 5 phiên
-  để mỗi loại ~1% quan sát; trên 30% sau: 3,2% quan sát có ít nhất 1 cảnh báo (|z| > 2 đơn lẻ: 19,6% → quá dày).
+  để mỗi loại ~1% quan sát; trên 30% sau: 3,2% quan sát có ít nhất 1 cảnh báo (|z| > 2 đơn lẻ: 19,8% → quá dày). z chỉ tính
+  trên phiên LO; chuỗi "kéo dài" không nối qua nghỉ trưa.
 - **Điểm rủi ro** = z(spread) − z(độ sâu): mức *bất thường hiện tại* so với chính mã đó. Trên dữ liệu ngoài mẫu, điểm
-  cao đi kèm chi phí ~1 phút sau cao hơn (nhóm 20% điểm cao nhất: chi phí ×1,16 mức thường, thấp nhất ×1,04),
-  nhưng quan hệ yếu và mất sau ~6 phút — đây là chỉ báo trạng thái, không phải dự báo.
+  cao đi kèm chi phí ~1 phút sau cao hơn (nhóm 20% điểm cao nhất: trượt giá ×1,18 mức thường, thấp nhất ×1,02),
+  nhưng quan hệ yếu, mất sau ~6 phút — chỉ báo trạng thái, không phải dự báo.
+- **Spread / mức thường** = spread hiện tại / trung vị spread LO các ngày trước của chính mã: báo trước chi phí
+  ~1 phút sau tốt hơn nhiều (tương quan hạng 0,76 so với 0,12).
 - **Giới hạn:** chỉ thấy 3 mức giá; snapshot REST mỗi ~5 giây nên bỏ sót biến động nhanh hơn; lệnh trên sổ có thể bị
   hủy (spoofing); phiên ATO/ATC sổ lệnh không liên tục (spread có thể vọt hàng trăm bps); dữ liệu ít phiên.
 - Không dùng để tự động mua/bán. Ứng dụng không gửi lệnh giao dịch.
