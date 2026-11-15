@@ -34,16 +34,25 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 | Thu dữ liệu (tự chạy trong 8:55–15:05, T2–T6) | `python -m src.data.collector` |
 | Thu 1 lần để thử | `python -m src.data.collector --once` |
 | Dashboard | `streamlit run src/app/dashboard.py` |
-| Kiểm thử | `python -m pytest -q` |
+| Kiểm thử (18 kiểm thử, không gọi mạng) | `python -m pytest -q` |
+| Tái lập số liệu 5 phiên trong báo cáo (mục 7.6) | `python scripts/analyze_sessions.py` → so với `report/assets/analysis_5sessions.txt` |
+| Tái lập đối chiếu 300 ô với bảng giá (mục 7.3) | `python scripts/crosscheck_board.py` |
+| Kịch bản lỗi với API thật (mục 7.2, cần tài khoản) | `python scripts/error_scenarios.py` |
+| Thử WebSocket (cần tài khoản, chạy trong giờ giao dịch) | `python scripts/test_neo_ws.py` |
+| Đăng ký Task Scheduler tự bật bộ thu 8:55 T2–T6 (Windows) | `powershell -File scripts/register_collector_task.ps1` |
+| Dựng lại báo cáo .docx | `node report/build_report.js` (cần gói npm `docx`) |
 
-Dashboard chỉ đọc `data/neo.db` nên chạy được ở máy bất kỳ (không cần tài khoản/IP) khi có tệp dữ liệu.
+Dashboard chỉ đọc `data/neo.db` nên chạy được ở máy bất kỳ (không cần tài khoản/IP). Repo **đã kèm** `data/neo.db`
+(~59 MB): 5 phiên thật 06, 09, 10, 11, 13/11/2026 (thiếu 12/11 do máy tắt), 305.219 snapshot của 30 mã.
+`report/assets/err_demo.db` là bản sao CSDL có trạng thái lỗi, dùng để chụp Hình 5 (dashboard khi bộ thu lỗi):
+`$env:NEO_DB="report/assets/err_demo.db"; streamlit run src/app/dashboard.py`.
 
 ## Dữ liệu (bảng `stock_snap`, mỗi dòng = 1 mã tại 1 thời điểm)
 
 | Cột | Trường NEO API | Ý nghĩa |
 |---|---|---|
 | ts | (giờ nhận tại client) | ISO 8601, +07:00 |
-| session | marketStatus | PRE/ATO/LO/ATC/C… |
+| session | marketStatus | mã phiên đã gặp: PRE, ATO, LO (khớp liên tục), L (nghỉ trưa), ATC, PT (thỏa thuận), C (đóng cửa) |
 | bid1..3, bidv1..3 / ask1..3, askv1..3 | bidPrice*, bidVol* / askPrice*, askVol* | sổ lệnh 3 mức (bid1/ask1 gốc là chuỗi, có thể "ATO") |
 | close, total_vol, total_val | closePrice, totalTradingVolume, totalTradingValue | khớp lệnh |
 | f_buy_val, f_sell_val, f_remain, f_room | foreign* | khối ngoại |
@@ -54,16 +63,20 @@ Mẫu phản hồi API thật: `data_sample/`. Ghi chú kỹ thuật NEO API: `d
 ## Chức năng chính
 
 - Xếp hạng rủi ro thanh khoản 30 mã VN30 (spread theo bps và theo bước giá, độ sâu 3 mức, OBI, khối ngoại ròng).
-- Cảnh báo bất thường theo z-score so với lịch sử của chính từng mã.
+- Cảnh báo bất thường theo z-score so với lịch sử của chính từng mã: mặc định |z| > 3 kéo dài ≥ 3 quan sát
+  (chọn trên 70% dữ liệu đầu; trên 30% sau, 3,2% quan sát có cảnh báo).
+- Bộ thu báo lỗi (không ghi "OK") khi API trả thiếu mã hoặc khi phiên LO đứng yên ~2 phút (nghi dữ liệu treo).
 - **Trượt giá ước tính** cho lệnh X tỷ đồng (mua quét Ask1→3, bán quét Bid1→3) và % khớp được trong 3 mức.
 - **Room ngoại đã sử dụng** (%) và cảnh báo mã gần hết room.
-- Kiểm chứng ngoài mẫu khả năng báo trước giá của OBI (cần ≥ 5 phiên dữ liệu).
+- Kiểm chứng ngoài mẫu: OBI so với biến động giá giữa ~1 phút sau; điểm rủi ro so với chi phí giao dịch về sau.
 
 ## Giới hạn đã biết
 
 - Trượt giá ước tính giả định sổ lệnh đứng yên, bỏ qua lô 100 cp, phí, thuế; lệnh lớn hơn 3 mức hiển thị → chỉ là cận dưới.
-- Snapshot REST ~5 giây/lần; WebSocket theo tài liệu chưa phản hồi xác thực (đang kiểm tra), nên chưa dùng.
+- Snapshot REST ~5 giây/lần. WebSocket thử ngày 05/11 (ngoài giờ giao dịch) không nhận phản hồi xác thực nên chưa dùng.
 - Chỉ thấy 3 mức giá; lệnh trên sổ có thể bị hủy trước khi khớp.
-- Phiên ATO/ATC không có Bid/Ask liên tục → các chỉ báo bị bỏ trống (NaN) thay vì đoán.
-- z-score cần ≥ 20 quan sát trước đó mỗi mã; kết luận chỉ đáng tin khi có nhiều phiên dữ liệu.
+- Phiên ATO/ATC sổ lệnh không liên tục (spread có thể vọt hàng trăm bps) → kiểm chứng và thống kê chỉ dùng phiên LO.
+- Chỉ lưu dòng có thay đổi, nên "quan sát" là một lần sổ lệnh đổi: cửa sổ 60 quan sát ≈ 6 phút (trung vị), dài hơn
+  với mã ít giao dịch. z-score cần ≥ 20 quan sát trước đó; 5 phiên là cùng một giai đoạn thị trường.
+- Điểm rủi ro mô tả mức bất thường hiện tại; khả năng báo trước chi phí của nó yếu (mục 7.6 báo cáo).
 - IP nhà là IP động: khi đổi IP, API trả 401 và bộ thu ghi log kèm IP hiện tại.

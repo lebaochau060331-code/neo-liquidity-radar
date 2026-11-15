@@ -12,8 +12,8 @@ import streamlit as st
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from src.data.store import VN_TZ, load, load_status  # noqa: E402
-from src.finance.indicators import (add_microstructure, alerts, est_slippage, liquidity_risk,  # noqa: E402
-                                    obi_predictive_test)
+from src.finance.indicators import (ALERT_K, ALERT_Z, add_microstructure, alerts, est_slippage,  # noqa: E402
+                                    liquidity_risk, obi_predictive_test)
 
 DB = os.getenv("NEO_DB", "data/neo.db")
 st.set_page_config(page_title="Ra-đa Thanh khoản VN30", page_icon="📡", layout="wide")
@@ -65,6 +65,13 @@ def get_data(path):
         return None, None
 
 
+@st.cache_data(ttl=30, show_spinner="Đang tính chỉ báo...")
+def get_risk(path, window, mtime):
+    """z-score trên toàn lịch sử (đúng thứ tự thời gian). Khóa cache gồm mtime của CSDL -> chỉ tính lại khi có dữ liệu
+    mới hoặc đổi cửa sổ, không tính lại ~300 nghìn dòng mỗi lần người dùng bấm."""
+    return liquidity_risk(add_microstructure(get_data(path)[0]), window)
+
+
 raw, idx = get_data(DB)
 if raw is None or raw.empty:
     st.warning(f"Chưa có dữ liệu ở `{DB}`. Chạy bộ thu: `python -m src.data.collector`")
@@ -75,15 +82,18 @@ last_ts = raw["ts"].max()
 age_min = (datetime.now(VN_TZ) - last_ts.to_pydatetime()).total_seconds() / 60
 c1, c2, c3, c4 = st.columns(4)
 last_session = raw.loc[raw["ts"] == last_ts, "session"].iloc[0] or "?"
-if last_session == "C" and age_min < 24 * 60:
+cs = load_status(DB)
+# Chỉ dòng THAY ĐỔI mới được lưu -> nghỉ trưa không có dòng mới dù bộ thu vẫn gọi API đều.
+# Nên xét thêm nhịp của bộ thu (collector_status ghi mỗi vòng) để không báo "cũ" sai.
+alive = bool(cs and cs[1] and (datetime.now(VN_TZ) - datetime.fromisoformat(cs[0])).total_seconds() < 120)
+if last_session == "C" and age_min < 4 * 24 * 60:  # snapshot đóng cửa còn hiệu lực qua cuối tuần/ngày nghỉ
     status, scol = "⚪ Đóng cửa", VIOLET
-elif age_min < 2:
+elif age_min < 2 or alive:
     status, scol = "🟢 Đang cập nhật", GREEN
 elif age_min < 24 * 60:
     status, scol = "🟡 Dữ liệu cũ", AMBER
 else:
     status, scol = "🔴 Không có dữ liệu mới", RED
-cs = load_status(DB)
 card(c1, "Cập nhật gần nhất (giờ VN)", last_ts.strftime("%H:%M:%S"), last_ts.strftime("%d/%m/%Y"), BLUE)
 card(c2, "Phiên lúc cập nhật", last_session, "PRE · ATO · LO · ATC · C", CYAN)
 card(c3, "Trạng thái dữ liệu", status, f"{age_min:.0f} phút trước", scol)
@@ -91,7 +101,7 @@ card(c4, "Kết nối NEO API (bộ thu)", "—" if not cs else ("🟢 OK" if cs
      "" if not cs else f"lúc {cs[0][11:19]}", GREEN if cs and cs[1] else RED)
 st.write("")
 if cs and not cs[1]:
-    st.error(f"Lần gọi gần nhất của bộ thu thất bại: {cs[2]}. Số liệu bên dưới là dữ liệu cũ đã lưu.")
+    st.error(f"Bộ thu báo lỗi ở lần gọi gần nhất: {cs[2]}. Số liệu bên dưới có thể là dữ liệu cũ.")
 
 # ---- Bộ lọc ----
 with st.sidebar:
@@ -99,12 +109,15 @@ with st.sidebar:
     days = sorted(raw["ts"].dt.date.unique(), reverse=True)
     day = st.selectbox("Phiên giao dịch", days)
     window = st.slider("Cửa sổ z-score (số quan sát trước)", 20, 240, 60, 10)
-    zthr = st.slider("Ngưỡng cảnh báo |z|", 1.5, 4.0, 2.0, 0.5)
+    zthr = st.slider("Ngưỡng cảnh báo |z|", 1.5, 4.0, ALERT_Z, 0.5)
+    kpers = st.slider("Cảnh báo khi kéo dài ≥ (quan sát liên tiếp)", 1, 10, ALERT_K, 1,
+                      help="Mặc định |z| > 3 kéo dài ≥ 3 quan sát: chọn trên dữ liệu 5 phiên để mỗi loại cảnh báo ~1% "
+                           "quan sát. |z| > 2 đơn lẻ gắn cờ ~20% quan sát -> quá dày.")
     t0, t1 = st.slider("Khung giờ", value=(datetime(2000, 1, 1, 0, 0).time(), datetime(2000, 1, 1, 23, 59).time()),
                        format="HH:mm")
 
-d = liquidity_risk(add_microstructure(raw), window)  # z tính trên toàn lịch sử (đúng thứ tự thời gian)
-d = d[(d["ts"].dt.date == day) & (d["ts"].dt.time.between(t0, t1))]
+full = get_risk(DB, window, os.path.getmtime(DB))
+d = full[(full["ts"].dt.date == day) & (full["ts"].dt.time.between(t0, t1))]
 if d.empty:
     st.info("Không có quan sát nào trong ngày/khung giờ đã chọn.")
     st.stop()
@@ -168,9 +181,9 @@ with left:
                    f"hiện có {d.groupby('symbol').size().max()}.")
 with right:
     st.subheader("🚨 Cảnh báo")
-    al = alerts(latest.reset_index(), zthr)
+    al = alerts(d, zthr, kpers)
     if al.empty:
-        st.success("Không có trạng thái bất thường theo ngưỡng đã chọn.")
+        st.success(f"Không có trạng thái bất thường (|z| > {zthr:g} kéo dài ≥ {kpers} quan sát).")
     else:
         colors = {"Spread giãn bất thường": RED, "Sổ lệnh mỏng bất thường": AMBER,
                   "Áp lực MUA bất thường": GREEN, "Áp lực BÁN bất thường": RED}
@@ -258,7 +271,7 @@ b.altair_chart(line("depth_bn", "Độ sâu (tỷ đ)", GREEN), width="stretch")
 # ---- Kiểm chứng ----
 with st.expander("Kiểm chứng: OBI có báo trước biến động giá không? (ngoài mẫu)"):
     h = st.number_input("Tầm dự báo (số quan sát phía trước)", 1, 120, 12)
-    res = obi_predictive_test(liquidity_risk(add_microstructure(raw), window), horizon=int(h))
+    res = obi_predictive_test(full, horizon=int(h))
     if not res or res["test"]["n"] < 100:
         st.info("Chưa đủ dữ liệu (cần nhiều phiên) để kiểm chứng có ý nghĩa.")
     else:
@@ -278,9 +291,14 @@ with st.expander("Phương pháp & giới hạn"):
 - **Trượt giá ước tính** = (giá khớp TB khi quét sổ lệnh / giá giữa − 1) × 10.000 cho lệnh X tỷ đồng; giả định sổ lệnh đứng yên, bỏ qua lô 100 cp, phí, thuế. Nếu lệnh lớn hơn 3 mức hiển thị thì chỉ là cận dưới.
 - **Room ngoại đã dùng** = 1 − room còn lại / tổng room (dữ liệu room âm/thiếu → để trống).
 - **OBI** = (ΣKL mua − ΣKL bán) / (ΣKL mua + ΣKL bán) ∈ [−1, 1] — áp lực cung–cầu trên sổ lệnh.
-- **z-score** so với N quan sát *trước đó* của cùng mã (không dùng dữ liệu tương lai). Cảnh báo khi |z| > ngưỡng
-  (mặc định 2 ≈ 5% quan sát nếu phân phối gần chuẩn). **Điểm rủi ro** = z(spread) − z(độ sâu).
+- **z-score** so với N quan sát *trước đó* của cùng mã (không dùng dữ liệu tương lai). Mỗi quan sát là một lần
+  sổ lệnh thay đổi, nên 60 quan sát ≈ 6 phút (trung vị), dài hơn với mã ít giao dịch.
+- **Cảnh báo** khi |z| > 3 **kéo dài ≥ 3 quan sát liên tiếp** (mặc định). Ngưỡng chọn trên 70% dữ liệu đầu của 5 phiên
+  để mỗi loại ~1% quan sát; trên 30% sau: 3,2% quan sát có ít nhất 1 cảnh báo (|z| > 2 đơn lẻ: 19,6% → quá dày).
+- **Điểm rủi ro** = z(spread) − z(độ sâu): mức *bất thường hiện tại* so với chính mã đó. Trên dữ liệu ngoài mẫu, điểm
+  cao đi kèm chi phí ~1 phút sau cao hơn (nhóm 20% điểm cao nhất: chi phí ×1,16 mức thường, thấp nhất ×1,04),
+  nhưng quan hệ yếu và mất sau ~6 phút — đây là chỉ báo trạng thái, không phải dự báo.
 - **Giới hạn:** chỉ thấy 3 mức giá; snapshot REST mỗi ~5 giây nên bỏ sót biến động nhanh hơn; lệnh trên sổ có thể bị
-  hủy (spoofing); phiên ATO/ATC không có giá Bid/Ask liên tục nên bị loại; dữ liệu ít phiên → z-score kém ổn định.
+  hủy (spoofing); phiên ATO/ATC sổ lệnh không liên tục (spread có thể vọt hàng trăm bps); dữ liệu ít phiên.
 - Không dùng để tự động mua/bán. Ứng dụng không gửi lệnh giao dịch.
 """)

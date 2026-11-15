@@ -95,16 +95,34 @@ def liquidity_risk(df, window=60):
     return d
 
 
-def alerts(latest, z=2.0):
-    """Cảnh báo khi |z| > 2 (~5% quan sát nếu phân phối gần chuẩn) — ngưỡng thống kê, không phải tín hiệu mua/bán."""
-    rules = [
-        ("z_spread", lambda s: s > z, "Spread giãn bất thường"),
-        ("z_depth", lambda s: s < -z, "Sổ lệnh mỏng bất thường"),
-        ("z_obi", lambda s: s > z, "Áp lực MUA bất thường"),
-        ("z_obi", lambda s: s < -z, "Áp lực BÁN bất thường"),
-    ]
-    out = [latest.loc[cond(latest[c]), ["symbol", c]].assign(alert=msg).rename(columns={c: "z"})
-           for c, cond, msg in rules]
+ALERT_RULES = [  # (cột z, chiều, nhãn): chiều +1 -> z > ngưỡng, -1 -> z < -ngưỡng
+    ("z_spread", 1, "Spread giãn bất thường"),
+    ("z_depth", -1, "Sổ lệnh mỏng bất thường"),
+    ("z_obi", 1, "Áp lực MUA bất thường"),
+    ("z_obi", -1, "Áp lực BÁN bất thường"),
+]
+# Mặc định chọn trên phần TRAIN 5 phiên (scripts/analyze_sessions.py): |z| > 2 đơn lẻ gắn cờ ~20% quan sát -> quá dày.
+ALERT_Z, ALERT_K = 3.0, 3
+
+
+def alert_flags(d, z=ALERT_Z, k=ALERT_K):
+    """Cờ cảnh báo cho MỌI dòng: |z| vượt ngưỡng liên tục >= k quan sát của cùng mã trong cùng ngày.
+    k > 1 lọc các cú nhiễu chỉ kéo dài 1 snapshot. `d` phải sắp theo thời gian (như đầu ra liquidity_risk)."""
+    keys = [d["symbol"], d["ts"].dt.date]
+    out = {}
+    for col, sign, label in ALERT_RULES:
+        hit = (d[col] * sign > z).astype(int)
+        run = hit.groupby(keys).rolling(k, min_periods=k).sum().reset_index(level=[0, 1], drop=True)
+        out[label] = run.reindex(d.index).eq(k)
+    return pd.DataFrame(out, index=d.index)
+
+
+def alerts(d, z=ALERT_Z, k=ALERT_K):
+    """Cảnh báo tại quan sát MỚI NHẤT của mỗi mã — ngưỡng thống kê về trạng thái, không phải tín hiệu mua/bán."""
+    last = d.groupby("symbol").tail(1)
+    f = alert_flags(d, z, k).loc[last.index]
+    out = [last.loc[f[label], ["symbol", col]].rename(columns={col: "z"}).assign(alert=label)
+           for col, _, label in ALERT_RULES]
     return pd.concat(out, ignore_index=True).sort_values("z", key=abs, ascending=False)
 
 

@@ -49,16 +49,22 @@ def test_rolling_z_has_no_lookahead():
     assert np.allclose(z.iloc[:-1].fillna(0), z_cut.fillna(0))  # thêm dữ liệu tương lai không đổi quá khứ
 
 
-def test_alerts_and_validation_run_end_to_end():
+def _spiky(n, spike_from):
     rng = np.random.default_rng(0)
+    return pd.concat([book(ts=pd.Timestamp("2026-11-05 09:15") + pd.Timedelta(seconds=5 * i),
+                           bid1=100.0, ask1=101.0 + (5 if i >= spike_from else 0),
+                           bidv1=int(rng.integers(100, 500)), askv1=int(rng.integers(100, 500)))
+                      for i in range(n)], ignore_index=True)
+
+
+def test_alerts_and_validation_run_end_to_end():
     n = 200
-    df = pd.concat([book(ts=pd.Timestamp("2026-11-05 09:15") + pd.Timedelta(seconds=5 * i),
-                         bid1=100.0, ask1=101.0 + (5 if i == n - 1 else 0),
-                         bidv1=int(rng.integers(100, 500)), askv1=int(rng.integers(100, 500)))
-                    for i in range(n)], ignore_index=True)
-    d = liquidity_risk(add_microstructure(df))
-    a = alerts(d.groupby("symbol").tail(1))
+    d = liquidity_risk(add_microstructure(_spiky(n, n - 3)))  # spread giãn kéo dài 3 quan sát cuối
+    a = alerts(d, z=3, k=3)
     assert "Spread giãn bất thường" in set(a["alert"])
+    one = liquidity_risk(add_microstructure(_spiky(n, n - 1)))  # chỉ 1 snapshot giãn: nhiễu
+    assert "Spread giãn bất thường" not in set(alerts(one, z=3, k=3)["alert"])
+    assert "Spread giãn bất thường" in set(alerts(one, z=3, k=1)["alert"])
     res = obi_predictive_test(d, horizon=3)
     assert set(res) == {"train", "test"} and res["test"]["n"] > 0
 
