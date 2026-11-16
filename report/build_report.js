@@ -96,7 +96,7 @@ const body = [
   ...IMG("fig_architecture.png", 620, "Hình 1. Sơ đồ kiến trúc và vai trò từng thành phần"),
   TABLE(["Thành phần", "Nhiệm vụ", "Lựa chọn công nghệ và lý do"], [
     ["src/neo_api/client.py", "Đăng nhập JWT, tự làm mới token, giới hạn tần suất, thử lại, báo lỗi IP", "requests: đơn giản, ổn định; không dùng SDK không chính thức"],
-    ["src/data/collector.py", "Vòng thu 5 giây/lần trong 8:55–15:05 (T2–T6), ghi log; báo lỗi khi API trả thiếu mã hoặc dữ liệu đứng yên", "REST: 1 request lấy cả 30 mã; WebSocket chưa xác nhận hoạt động (mục 4)"],
+    ["src/data/collector.py", "Vòng thu 5 giây/lần trong 8:55–15:05 (T2–T6), ghi log; báo lỗi khi API trả thiếu mã hoặc dữ liệu đứng yên", "REST: 1 request lấy cả 30 mã; WebSocket chạy được nhưng trả dữ liệu nhị phân chưa giải mã (mục 4)"],
     ["src/data/store.py", "Ép kiểu, gắn giờ VN, loại bản ghi lặp/bất thường, lưu SQLite", "SQLite: một tệp, không cần server, dễ nộp và tái lập"],
     ["src/finance/indicators.py", "Công thức tài chính, z-score, điểm rủi ro, cảnh báo, kiểm chứng", "pandas vector hóa, kiểm thử bằng pytest"],
     ["src/app/dashboard.py", "Giao diện, bộ lọc, trạng thái, phương pháp", "Streamlit + Altair: nhanh, đủ tương tác"],
@@ -113,7 +113,7 @@ const body = [
     ["Thị trường", "GET /market/intradayMarketIndex?indexCode=VN30", "Chuỗi chỉ số trong phiên (Hình 4)", "Theo yêu cầu"],
   ], [1300, 3500, 3138, 1700]),
   P("Sản phẩm dùng **hai nhóm API (Cổ phiếu và Thị trường)** có quan hệ trực tiếp với bài toán, đáp ứng mức sử dụng tối thiểu của đề. Mỗi vòng thu gọi 3 request trong 5 giây (~0,6 req/s), thấp hơn nhiều giới hạn 5 req/s. Client còn có khóa giới hạn 0,25 s giữa hai request (đo được 4,02 req/s khi gọi dồn, mục 7). Phương án này rẻ hơn gọi từng mã (30 request/vòng).", { spacing: { before: 120, after: 100, line: 300 } }),
-  P("**WebSocket.** Tài liệu ghi địa chỉ ws://neoapi.vpbanks.com.vn/stock-stream/broker, nhưng thực tế ws:// bị chuyển hướng sang https, nên phải dùng wss://. Kết nối mở được nhưng thông điệp xác thực không nhận được phản hồi (thử ngoài giờ giao dịch, ngày 05/11/2026). Để dữ liệu không phụ thuộc vào kênh chưa kiểm chứng, sản phẩm dùng REST làm kênh chính. Script scripts/test_neo_ws.py được giữ lại để thử lại trong giờ giao dịch."),
+  P("**WebSocket.** Tài liệu ghi địa chỉ ws://neoapi.vpbanks.com.vn/stock-stream/broker, nhưng thực tế ws:// bị chuyển hướng sang https, nên phải dùng wss://. Thử lại trong phiên LO ngày 16/11/2026: máy chủ **không bao giờ trả thông điệp xác thực** (lần thử 05/11 tưởng là lỗi vì script chờ phản hồi này rồi dừng), nhưng sau khi gửi sub thì cả ba kênh marketSession, marketInfo (VN30, ~5 giây/lần) và stockInfo (~1–3 giây/lần/mã) đều trả dữ liệu. Dữ liệu là **khung nhị phân** (dạng Avro, byte đầu là mã loại), không phải JSON như tài liệu mô tả, nên cần viết bộ giải mã. Vì vậy sản phẩm vẫn dùng REST làm kênh chính; log ở docs/ws_test_20261116.log."),
   H2("4.2. Các điểm sai khác giữa tài liệu và thực tế (đã kiểm chứng)"),
   B("Header x-devicetype bắt buộc thuộc {ios, android, chrome, opera, firefox, edge}; giá trị khác bị lỗi 400 NEOINP000003."),
   B("Cloudflare chặn User-Agent mặc định của Python (error 1010), nên client tự đặt User-Agent riêng."),
@@ -157,7 +157,7 @@ const body = [
   P("**Xử lý trường hợp biên.** Spread của cổ phiếu Việt Nam thường đứng yên đúng 1 bước giá, nên độ lệch chuẩn bằng 0. Nếu để z = NaN thì một cú giãn spread sẽ không bao giờ được cảnh báo; kiểm thử đã phát hiện đúng lỗi này. Vì vậy độ lệch chuẩn được đặt sàn rất nhỏ và z được chặn trong [−10, 10]."),
   H2("5.3. Vì sao so sánh theo lịch sử từng mã — bằng chứng từ dữ liệu"),
   P("Mặt cắt VN30 cuối phiên 05/11/2026 (Hình 2) cho thấy **25/30 mã có spread đúng 1 bước giá**. Spread tính theo bps vì vậy chủ yếu do tỷ lệ bước giá/giá quyết định. SHB (giá 10.700đ) có spread 46,8 bps dù sổ lệnh **sâu nhất rổ (109,5 tỷ đ)**, còn VJC (135.900đ) chỉ 7,4 bps. Hệ quả là tương quan giữa spread (bps) và độ sâu là **+0,23** (ngược trực giác), nhưng giữa spread (bước giá) và độ sâu là **−0,21** (đúng trực giác: sổ lệnh mỏng thì spread giãn). Những mã thực sự giãn spread là VIC (9 bước), GAS (4), SAB (3), MCH và VPL (2). Kết luận phương pháp: **không xếp hạng thanh khoản giữa các mã bằng spread bps thô**; sản phẩm dùng z-score theo lịch sử từng mã và hiển thị thêm cột bước giá."),
-  ...IMG("fig_cross_section.png", 470, "Hình 2. OBI và spread của 30 mã VN30 cuối phiên 05/11/2026 (kích thước = độ sâu)"),
+  ...IMG("fig_cross_section.png", 410, "Hình 2. OBI và spread của 30 mã VN30 cuối phiên 05/11/2026 (kích thước = độ sâu)"),
   H2("5.4. Thiết kế kiểm chứng khả năng dự báo của OBI"),
   P("Giả thuyết kiểm định: OBI tại t có cùng dấu với lợi suất giá giữa từ t đến t + h (h = 12 snapshot có thay đổi của cùng mã, trung vị **73 giây** trên dữ liệu thật). Chỉ dùng phiên khớp lệnh liên tục (LO); cặp (t, t + h) cách nhau quá 30 phút (qua nghỉ trưa, qua đêm) bị loại để không ghép hai thời điểm xa nhau. Dữ liệu được **chia theo thời gian**: 70% đầu là tập huấn luyện, 30% sau là tập kiểm tra; không xáo trộn. Thước đo trên tập kiểm tra gồm tương quan OBI–lợi suất và **tỷ lệ đúng hướng** (bỏ các quan sát giá không đổi), so với mức cơ sở 0,5. Không có tham số nào được tối ưu trên tập kiểm tra, nên nguy cơ quá khớp thấp. Dù vậy kết quả vẫn có thể thay đổi theo giai đoạn thị trường, và tương quan không chứng minh quan hệ nhân quả."),
 
@@ -175,7 +175,7 @@ const body = [
     ["Phương pháp và giới hạn", "Mục \"Phương pháp & giới hạn\" (công thức, ngưỡng, hạn chế)"],
     ["Xử lý không có dữ liệu/lỗi", "Thông báo khi chưa có CSDL hoặc không có quan sát; khung đỏ khi bộ thu gặp lỗi API (Hình 5); dữ liệu cũ được ghi rõ là cũ"],
   ], [3200, 6438]),
-  ...IMG("fig_dashboard_top.jpg", 500, "Hình 3. Dashboard (13/11/2026, trạng thái LO cuối lúc 14:29:59): trạng thái, chỉ số tổng hợp, xếp hạng và cảnh báo"),
+  ...IMG("fig_dashboard_top.jpg", 450, "Hình 3. Dashboard (13/11/2026, trạng thái LO cuối lúc 14:29:59): trạng thái, chỉ số tổng hợp, xếp hạng và cảnh báo"),
   P("**Cài đặt và chạy** (chi tiết trong README.md): cài thư viện bằng pip install -r requirements.txt, sao chép .env.example thành .env và điền tài khoản; thu dữ liệu bằng python -m src.data.collector; mở giao diện bằng streamlit run src/app/dashboard.py; kiểm thử bằng python -m pytest."),
 
   H1("7. Kiểm thử và kết quả"),
@@ -209,7 +209,7 @@ const body = [
   P("**Bốn lỗi thật được phát hiện và đã sửa:** (1) z-score bằng NaN khi spread đứng yên, làm mất cảnh báo giãn spread; (2) client không tự đăng nhập lại khi HTTP 401 không kèm mã lỗi (TC3 thất bại trước khi sửa); (3) khi có nhiều phiên, lợi suất \"12 quan sát sau\" của snapshot cuối ngày bị ghép với sáng hôm sau, nay chỉ tính trong cùng phiên liên tục; (4) API trả rỗng vẫn được ghi trạng thái \"OK\". Ngoài ra, khi chạy thử trên Chrome đã phát hiện và sửa trục thời gian hiển thị theo định dạng 12 giờ (19:23 hiện thành 07:23).", { spacing: { before: 120, after: 100, line: 300 } }),
   H2("7.3. Đối chiếu dữ liệu với bảng giá NEO Invest"),
   P("Snapshot của bộ thu lúc 19:27:25 ngày 05/11/2026 được đối chiếu với bảng giá trên nền tảng NEO Invest (web, đọc trên Chrome) cho 30 mã × 10 trường (giá khớp, Bid1/Ask1 và khối lượng, Bid2, Ask3 và khối lượng, tổng khối lượng): **khớp 300/300 ô, lệch 0** (tái lập bằng scripts/crosscheck_board.py). Bảng giá này cùng nhà cung cấp với NEO API nên chỉ kiểm tra khâu thu và lưu, chưa phải nguồn độc lập; đối chiếu trong phiên với SSI FastConnect là hướng bổ sung (mục 9). Các chỉ báo được tính tay cho ACB: Bid1 = 20.550, Ask1 = 20.600 nên spread = 50 / 20.575 × 10⁴ = 24,30 bps, trùng giá trị hiển thị. Chỉ số VN30 do API trả (1.865,23; +0,17%; tăng 14/giảm 12/đứng 4) cũng khớp với chuỗi intraday (Hình 4, 348 điểm từ 09:00:55 đến 15:05:05)."),
-  ...IMG("fig_vn30_intraday.png", 420, "Hình 4. VN30 trong phiên 05/11/2026 lấy từ NEO API (intradayMarketIndex)"),
+  ...IMG("fig_vn30_intraday.png", 370, "Hình 4. VN30 trong phiên 05/11/2026 lấy từ NEO API (intradayMarketIndex)"),
   H2("7.4. Kết quả định lượng ban đầu (phiên 05/11/2026, cuối phiên)"),
   TABLE(["Chỉ báo (30 mã)", "Trung bình", "Trung vị", "Nhỏ nhất", "Lớn nhất"], [
     ["Spread (bps)", "22,76", "19,80", "7,36 (VJC)", "53,48 (GAS)"],
@@ -219,7 +219,7 @@ const body = [
     ["Khối ngoại ròng (tỷ đ)", "−11,49", "−8,88", "−88,24", "+101,55"],
   ], [2638, 1750, 1750, 1750, 1750]),
   P("Kết quả cho phép đọc nhanh trạng thái cuối phiên: tổng độ sâu 3 mức của rổ là 729 tỷ đồng; khối ngoại bán ròng 344,8 tỷ đồng trên rổ; 18/30 mã nghiêng về phía mua trên sổ lệnh. Các giá trị OBI cực đoan (TCX = −1,00) xảy ra khi một phía gần như trống, và cần được đọc cùng độ sâu. Kết quả nhiều phiên được trình bày ở mục 7.6.", { spacing: { before: 120, after: 100, line: 300 } }),
-  ...IMG("fig_dashboard_error.jpg", 460, "Hình 5. Trạng thái lỗi: bộ thu không gọi được NEO API → khung đỏ, chỉ báo đánh dấu dữ liệu cũ (thử trên bản sao CSDL)"),
+  ...IMG("fig_dashboard_error.jpg", 400, "Hình 5. Trạng thái lỗi: bộ thu không gọi được NEO API → khung đỏ, chỉ báo đánh dấu dữ liệu cũ (thử trên bản sao CSDL)"),
   H2("7.5. Trượt giá ước tính và room ngoại (số liệu cuối phiên 05/11/2026)"),
   TABLE(["Kịch bản lệnh", "Trượt giá trung vị", "Cao nhất", "Số mã không khớp hết trong 3 mức"], [
     ["Mua 1 tỷ đồng", "20,1 bps (~2,0 triệu đ)", "47,8 bps (GAS)", "5/30: SAB 12%, LPB 37%, MCH 44%, GAS 48%, BID 58%"],
@@ -227,7 +227,7 @@ const body = [
     ["Mua 5 tỷ đồng", "29,9 bps (~15 triệu đ)", "72,2 bps (VIB)", "16/30"],
   ], [1900, 2300, 1700, 3738]),
   P("Kết quả cho thấy độ sâu **hiển thị** của sổ lệnh VN30 cuối phiên khá mỏng so với một lệnh vài tỷ đồng: với lệnh mua 5 tỷ, hơn nửa rổ không khớp hết trong 3 mức giá, nên trượt giá thực tế còn lớn hơn số ước tính. Hai phía sổ lệnh cũng **bất đối xứng**: TCX chỉ khớp được 1% lệnh bán 1 tỷ, nhất quán với OBI = −1,00 ở mục 7.4. Về room ngoại, 28/30 mã có dữ liệu hợp lệ, trung vị 32,0% đã dùng. **MBB (95,4%) và TCB (92,1%) gần chạm trần**, VIB và CTG khoảng 82%; thấp nhất là SSB (2,9%) và BSR (3,1%). Với các mã gần hết room, giao dịch mua ròng của khối ngoại bị giới hạn, nên chỉ báo khối ngoại ròng cần được đọc cùng room.", { spacing: { before: 120, after: 100, line: 300 } }),
-  ...IMG("fig_dashboard_slippage_room.jpg", 470, "Hình 6. Trượt giá ước tính cho lệnh mua 1 tỷ đồng (ô đỏ: không khớp hết trong 3 mức) và room ngoại đã dùng (vạch đỏ 95%), trạng thái LO cuối ngày 13/11/2026"),
+  ...IMG("fig_dashboard_slippage_room.jpg", 410, "Hình 6. Trượt giá ước tính cho lệnh mua 1 tỷ đồng (ô đỏ: không khớp hết trong 3 mức) và room ngoại đã dùng (vạch đỏ 95%), trạng thái LO cuối ngày 13/11/2026"),
   H2("7.6. Kiểm chứng OBI và tần suất cảnh báo trên 5 phiên (06–13/11/2026)"),
   P("Dữ liệu: 278.863 quan sát phiên LO của 30 mã. Kiểm chứng chạy bằng scripts/analyze_sessions.py (kết quả lưu ở report/assets/analysis_5sessions.txt) và bằng chính mục kiểm chứng trên dashboard (Hình 7); hai nơi cho cùng số liệu."),
   TABLE(["Mẫu", "Số quan sát", "Tương quan OBI–lợi suất", "Tỷ lệ đúng hướng"], [
@@ -267,7 +267,7 @@ const body = [
   B("**Vận hành:** IP mạng nhà là IP động; khi IP đổi, API trả 401 và bộ thu ghi rõ IP hiện tại vào log. Muốn chạy ổn định nhiều phiên nên dùng máy chủ có IP tĩnh."),
 
   H1("9. Hướng phát triển"),
-  B("Chuyển sang WebSocket stockInfo nếu xác thực được trong giờ giao dịch (đã lên lịch thử 16/11); thêm Kyle's lambda và so trượt giá ước tính với trượt giá thực tế."),
+  B("Viết bộ giải mã khung nhị phân của WebSocket stockInfo để chuyển bộ thu từ REST 5 giây sang stream gần thời gian thực; thêm Kyle's lambda và so trượt giá ước tính với trượt giá thực tế."),
   B("Xếp hạng theo chi phí hiện tại so với mức thường của từng mã (dự báo chi phí tốt hơn điểm rủi ro, mục 7.6) và kiểm chứng trên dữ liệu mới; ngưỡng cảnh báo riêng theo phân vị của từng mã."),
   B("Thu thêm đến ≥ 10 phiên rồi chạy lại scripts/analyze_sessions.py; kiểm định hoán vị cho OBI; đối chiếu trong phiên với SSI FastConnect."),
 

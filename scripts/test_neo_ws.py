@@ -21,13 +21,13 @@ async def probe(url, token):
     try:
         async with websockets.connect(url, open_timeout=10,
                                       user_agent_header="uit-neo-student-project/0.1") as ws:
+            # Máy chủ không trả thông điệp auth (đã kiểm chứng 16/11) -> gửi sub ngay, không chờ
             await ws.send(json.dumps({"action": "auth", "data": token}))
-            print("   auth:", (await asyncio.wait_for(ws.recv(), 10))[:300])
             for ch, ids in [("marketSession", ["HOSE"]), ("marketInfo", ["VN30"]),
                             ("stockInfo", ["VPB", "HPG"])]:
                 await ws.send(json.dumps({"type": "sub", "channel": ch, "listId": ids}))
             for _ in range(5):
-                print("   msg:", (await asyncio.wait_for(ws.recv(), 15))[:300])
+                print("   msg:", repr(await asyncio.wait_for(ws.recv(), 15))[:300])  # khung nhị phân, chưa giải mã
         return True
     except asyncio.TimeoutError:
         print("   (hết 15s không có message — bình thường khi thị trường đóng cửa)")

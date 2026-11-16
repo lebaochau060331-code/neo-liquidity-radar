@@ -161,6 +161,7 @@ Nguồn: https://neoinvest.vpbanks.com.vn/neo-openapi/docs/market/market-status
 Nguồn: https://neoinvest.vpbanks.com.vn/neo-openapi/docs/streaming/websocket-connection · https://neoinvest.vpbanks.com.vn/neo-openapi/docs/streaming/market-stream
 
 - **URL dữ liệu thị trường:** docs ghi `ws://neoapi.vpbanks.com.vn/stock-stream/broker`, nhưng **thực tế (04/11/2026) `ws://` bị chuyển hướng sang https → phải dùng `wss://neoapi.vpbanks.com.vn/stock-stream/broker`**. Kết nối wss mở được, nhưng từ IP chưa whitelist thì gửi auth không nhận được phản hồi nào (cả token thật lẫn token sai).
+- **Kiểm chứng 16/11/2026 (trong phiên LO, IP đã whitelist):** máy chủ **không bao giờ trả** thông điệp `{"type":"auth",...}`; phải gửi `sub` ngay, không chờ. Cả 3 kênh marketSession / marketInfo / stockInfo đều trả dữ liệu dạng **khung nhị phân** (Avro-like: byte đầu 0x1a = marketSession, 0x02 = marketInfo, 0x03 = stockInfo; chuỗi độ dài zigzag-varint, số thực little-endian), **không phải JSON** như ví dụ bên dưới. Thứ tự trường khớp bảng channel. Log: `docs/ws_test_20261116.log`.
 - URL dữ liệu lệnh: `ws://neoapi.vpbanks.com.vn/trading-stream/broker`. Dự án không cần URL này.
 - URL WebSocket cho UAT: **CHƯA RÕ**.
 

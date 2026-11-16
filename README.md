@@ -73,7 +73,9 @@ Mẫu phản hồi API thật: `data_sample/`. Ghi chú kỹ thuật NEO API: `d
 ## Giới hạn đã biết
 
 - Trượt giá ước tính giả định sổ lệnh đứng yên, bỏ qua lô 100 cp, phí, thuế; lệnh lớn hơn 3 mức hiển thị → chỉ là cận dưới.
-- Snapshot REST ~5 giây/lần. WebSocket thử ngày 05/11 (ngoài giờ giao dịch) không nhận phản hồi xác thực nên chưa dùng.
+- Snapshot REST ~5 giây/lần. WebSocket (`wss://…/stock-stream/broker`) đã thử trong phiên LO 16/11: máy chủ không trả
+  thông điệp xác thực nhưng vẫn đẩy dữ liệu sau khi sub (marketSession, marketInfo ~5 s, stockInfo ~1–3 s/mã).
+  Dữ liệu là khung nhị phân (dạng Avro), không phải JSON như docs, nên chưa dùng làm kênh chính. Log: `docs/ws_test_20261116.log`.
 - Chỉ thấy 3 mức giá; lệnh trên sổ có thể bị hủy trước khi khớp.
 - Phiên ATO/ATC sổ lệnh không liên tục (spread có thể vọt hàng trăm bps) → kiểm chứng và thống kê chỉ dùng phiên LO.
 - Chỉ lưu dòng có thay đổi, nên "quan sát" là một lần sổ lệnh đổi: cửa sổ 60 quan sát ≈ 6 phút (trung vị), dài hơn
