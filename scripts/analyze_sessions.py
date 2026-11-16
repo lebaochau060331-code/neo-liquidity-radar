@@ -1,7 +1,10 @@
 """Phân tích nhiều phiên cho báo cáo: kiểm chứng OBI và điểm rủi ro ngoài mẫu; hiệu chỉnh ngưỡng cảnh báo.
-Chạy: python scripts/analyze_sessions.py [đường_dẫn_db]
+Chạy: python scripts/analyze_sessions.py [đường_dẫn_db] [--until YYYY-MM-DD]
+Số liệu báo cáo mục 7.6 (5 phiên): python scripts/analyze_sessions.py --until 2026-11-13
 """
+import argparse
 import sys
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -12,7 +15,13 @@ from src.finance.indicators import (ALERT_RULES, add_microstructure, alert_flags
                                     forward_return, liquidity_risk, obi_predictive_test)
 
 H, Z = 12, 2.0
-raw = load(sys.argv[1] if len(sys.argv) > 1 else "data/neo.db")
+ap = argparse.ArgumentParser()
+ap.add_argument("db", nargs="?", default="data/neo.db")
+ap.add_argument("--until", help="chỉ dùng dữ liệu đến hết ngày này (YYYY-MM-DD)")
+a = ap.parse_args()
+raw = load(a.db)
+if a.until:
+    raw = raw[raw["ts"].dt.date <= date.fromisoformat(a.until)]
 d = liquidity_risk(add_microstructure(raw), 60)
 lo = d[d["session"] == "LO"].copy()
 lo["day"] = lo["ts"].dt.date
@@ -39,7 +48,7 @@ mv = fr["fwd_ret"] != 0
 print(f"Tỷ lệ quan sát có giá giữa thay đổi sau {H} qs: {mv.mean():.1%} (test {mv[fr['ts'] > fr['ts'].quantile(0.7)].mean():.1%})")
 print(pd.DataFrame(obi_predictive_test(d, H)).T.round(4))
 print("\nTheo ngày:")
-print(fr.groupby("day").apply(stats).round(4))
+print(fr.groupby("day")[["obi", "fwd_ret"]].apply(stats).round(4))
 # Mẫu không chồng lấn: mỗi mã-ngày lấy 1 quan sát mỗi H dòng -> các cửa sổ lợi suất không dùng chung dữ liệu
 nov = fr[fr.groupby(["symbol", "day"]).cumcount() % H == 0]
 print("\nKhông chồng lấn (mỗi", H, "quan sát lấy 1):")
@@ -64,7 +73,8 @@ for h in (12, 60):
         one = x[x["spread_ticks"] == 1]
         q1 = pd.qcut(one["risk_score"], 5, labels=False, duplicates="drop")
         print(f"h={h:2d} {tgt:10s} Spearman: điểm rủi ro {sp('risk_score'):.3f} | spread bước giá {sp('spread_ticks'):.3f}"
-              f" | chi phí hiện tại/mức thường {sp('now'):.3f}  (n={len(x):,})")
+              f" | chi phí hiện tại/mức thường {sp('now'):.3f} | spread_rel (cột dashboard) {sp('spread_rel'):.3f}"
+              f"  (n={len(x):,})")
         print(f"      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: {x.groupby(q)['fut'].mean().round(3).tolist()}")
         print(f"      chỉ lúc spread = 1 bước giá: {one.groupby(q1)['fut'].mean().round(3).tolist()}  (n={len(one):,})")
 

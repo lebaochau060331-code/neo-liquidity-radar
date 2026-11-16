@@ -104,7 +104,7 @@ def liquidity_risk(df, window=60):
     daily = lo.groupby(["symbol", lo["ts"].dt.date])["spread_bps"].median()
     norm = daily.groupby(level=0).transform(lambda s: s.shift(1).expanding().median())  # chỉ các ngày trước
     d["spread_norm"] = pd.Series(list(zip(d["symbol"], day)), index=d.index).map(norm)
-    d["spread_rel"] = d["spread_bps"] / d["spread_norm"]
+    d["spread_rel"] = (d["spread_bps"] / d["spread_norm"]).where(is_lo(d))  # sổ ATO/ATC/đóng cửa không so được
     return d
 
 

@@ -35,7 +35,7 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 | Thu 1 lần để thử | `python -m src.data.collector --once` |
 | Dashboard | `streamlit run src/app/dashboard.py` |
 | Kiểm thử (19 kiểm thử, không gọi mạng) | `python -m pytest -q` |
-| Tái lập số liệu 5 phiên trong báo cáo (mục 7.6) | `python scripts/analyze_sessions.py` → so với `report/assets/analysis_5sessions.txt` |
+| Tái lập số liệu 5 phiên trong báo cáo (mục 7.6) | `python scripts/analyze_sessions.py --until 2026-11-13` → so với `report/assets/analysis_5sessions.txt` (bỏ `--until` để chạy trên toàn bộ dữ liệu) |
 | Tái lập đối chiếu 300 ô với bảng giá (mục 7.3) | `python scripts/crosscheck_board.py` |
 | Kịch bản lỗi với API thật (mục 7.2, cần tài khoản) | `python scripts/error_scenarios.py` |
 | Thử WebSocket (cần tài khoản, chạy trong giờ giao dịch) | `python scripts/test_neo_ws.py` |
@@ -43,7 +43,8 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 | Dựng lại báo cáo .docx | `node report/build_report.js` (cần gói npm `docx`) |
 
 Dashboard chỉ đọc `data/neo.db` nên chạy được ở máy bất kỳ (không cần tài khoản/IP). Repo **đã kèm** `data/neo.db`
-(~59 MB): 5 phiên thật 06, 09, 10, 11, 13/11/2026 (thiếu 12/11 do máy tắt), 305.219 snapshot của 30 mã.
+(~71 MB): 6 phiên thật 06, 09, 10, 11, 13, 16/11/2026 (thiếu 12/11 do máy tắt), 362.677 snapshot của 30 mã
+(thêm 60 dòng thử kết nối 05/11). Báo cáo dùng 5 phiên đầu (đến 13/11); phiên 16/11 thu sau khi chốt phương pháp.
 `report/assets/err_demo.db` là bản sao CSDL có trạng thái lỗi, dùng để chụp Hình 5 (dashboard khi bộ thu lỗi):
 `$env:NEO_DB="report/assets/err_demo.db"; streamlit run src/app/dashboard.py`.
 

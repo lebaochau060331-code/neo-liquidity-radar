@@ -23,16 +23,16 @@ h=6: test corr=0.164, hit=0.594
 h=60: test corr=0.197, hit=0.584
 
 == Điểm rủi ro -> chi phí giao dịch về sau (tập test) ==
-h=12 spread_bps Spearman: điểm rủi ro 0.053 | spread bước giá 0.152 | chi phí hiện tại/mức thường 0.763  (n=82,208)
+h=12 spread_bps Spearman: điểm rủi ro 0.053 | spread bước giá 0.152 | chi phí hiện tại/mức thường 0.763 | spread_rel (cột dashboard) 0.747  (n=82,208)
       ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.045, 1.066, 1.098, 1.111, 1.147]
       chỉ lúc spread = 1 bước giá: [1.027, 1.037, 1.048, 1.03, 1.033]  (n=72,729)
-h=12 cost       Spearman: điểm rủi ro 0.120 | spread bước giá 0.135 | chi phí hiện tại/mức thường 0.754  (n=82,208)
+h=12 cost       Spearman: điểm rủi ro 0.120 | spread bước giá 0.135 | chi phí hiện tại/mức thường 0.754 | spread_rel (cột dashboard) 0.371  (n=82,208)
       ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.021, 1.065, 1.12, 1.138, 1.18]
       chỉ lúc spread = 1 bước giá: [1.015, 1.053, 1.101, 1.105, 1.135]  (n=72,729)
-h=60 spread_bps Spearman: điểm rủi ro 0.006 | spread bước giá 0.048 | chi phí hiện tại/mức thường 0.686  (n=76,386)
+h=60 spread_bps Spearman: điểm rủi ro 0.006 | spread bước giá 0.048 | chi phí hiện tại/mức thường 0.686 | spread_rel (cột dashboard) 0.671  (n=76,386)
       ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.072, 1.067, 1.095, 1.095, 1.093]
       chỉ lúc spread = 1 bước giá: [1.059, 1.053, 1.064, 1.057, 1.044]  (n=68,040)
-h=60 cost       Spearman: điểm rủi ro 0.035 | spread bước giá 0.026 | chi phí hiện tại/mức thường 0.504  (n=76,386)
+h=60 cost       Spearman: điểm rủi ro 0.035 | spread bước giá 0.026 | chi phí hiện tại/mức thường 0.504 | spread_rel (cột dashboard) 0.303  (n=76,386)
       ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: [1.056, 1.084, 1.118, 1.111, 1.109]
       chỉ lúc spread = 1 bước giá: [1.051, 1.085, 1.117, 1.098, 1.103]  (n=68,040)
 

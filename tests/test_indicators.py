@@ -124,6 +124,8 @@ def test_lo_only_z_lunch_split_and_prior_day_norm():
         rows.append(book(ts=pd.Timestamp(f"{day} 14:40"), ask1=150.0, session="ATC"))  # sổ đấu giá
     d = liquidity_risk(add_microstructure(pd.concat(rows, ignore_index=True)))
     assert d.loc[d["session"] == "ATC", "z_spread"].isna().all()  # ngoài LO không có z
+    assert d.loc[d["session"] == "ATC", "spread_rel"].isna().all()  # sổ đấu giá không xếp theo spread/mức thường
+    assert d.loc[(d["session"] == "LO") & (d["ts"].dt.day == 11), "spread_rel"].notna().all()
     assert not alert_flags(d, z=3, k=3)["Spread giãn bất thường"].any()  # chuỗi 2+1 qua nghỉ trưa không đủ 3
     assert alert_flags(d, z=3, k=2)["Spread giãn bất thường"].any()
     # dòng cuối là ATC (z = NaN): nếu lấy dòng cuối sẽ không có cảnh báo nào; đúng là lấy dòng LO 13:00:05 (giãn)
