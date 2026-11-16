@@ -1,6 +1,6 @@
 # Kế hoạch làm lại giao diện: FastAPI + React
 
-Trạng thái: bản kế hoạch, chưa triển khai. Bản phác giao diện: [design/draft_dashboard.html](../design/draft_dashboard.html), dùng số liệu thật phiên 16/11/2026.
+Trạng thái: **đã triển khai trên nhánh `ui-react`** (mục 8 ghi các chỗ làm khác kế hoạch ban đầu). Bản phác giao diện: [design/draft_dashboard.html](../design/draft_dashboard.html), dùng số liệu thật phiên 16/11/2026.
 
 ## 1. Mục tiêu và phạm vi
 
@@ -108,3 +108,29 @@ Mọi endpoint chỉ đọc. Không có endpoint nào gọi NEO API hay gửi l�
 - README: lệnh chạy mới (`uvicorn backend.main:app`), lệnh dev (`npm run dev`), Streamlit vẫn ghi là phương án dự phòng.
 - Sơ đồ `architecture.drawio`: thêm khối FastAPI và React.
 - Báo cáo: §3 bảng thành phần, §6 sản phẩm (ảnh mới), §7.1 số kiểm thử mới.
+
+## 8. Đã triển khai: khác kế hoạch ở đâu
+
+Làm gọn hơn kế hoạch vì bản nháp HTML đã duyệt chứa sẵn gần hết logic giao diện:
+
+- **API gọn còn 6 endpoint** thay cho danh sách ở mục 4:
+  - `GET /api/status`: thời điểm cập nhật, phiên, bộ thu, VN30, `version` (mtime CSDL).
+  - `GET /api/days`.
+  - `GET /api/day/{day}?window&z&k`: gói số liệu của một phiên. Gồm:
+    - ảnh chụp theo phút trong LO (chỉ báo, cờ cảnh báo đã tính theo `window/z/k`, sổ lệnh 3 mức);
+    - chuỗi theo phút cho biểu đồ theo mã, bản đồ nhiệt, VN30.
+  - `GET /api/hours`.
+  - `GET /api/validation`: event study, lưới z, từng phiên, OBI ngoài mẫu.
+  - `GET /api/quality`.
+- **Phát lại, xếp hạng, trượt giá, chia lệnh và CSV tính ở trình duyệt** từ gói theo phút. Kéo thanh thời gian không gọi API; chỉ đổi phiên, cửa sổ, |z| hay k mới gọi lại.
+- **Không có `cache.py` riêng.** Bộ đệm nằm trong `radar.py`:
+  - đọc lại CSDL tối đa 30 giây/lần (mở read-only);
+  - giữ 3 cửa sổ z gần nhất;
+  - kiểm chứng và giờ giao dịch tính lại tối đa 10 phút/lần.
+- **Không dùng Tailwind, ECharts, TanStack Query:** giữ CSS và biểu đồ SVG của bản nháp đã duyệt, ít phụ thuộc hơn. Hỏi `/api/status` mỗi 5 giây bằng `setInterval`. Phụ thuộc frontend chỉ còn React, Vite, TypeScript (ghim phiên bản).
+- **Streamlit giữ nguyên, không sửa:** cả hai giao diện cùng gọi `src/finance/indicators.py` nên công thức không lệch nhau.
+- **Kiểm thử:** `tests/test_backend.py` (6 kiểm thử trên CSDL tổng hợp). Đã so trong trình duyệt với bản nháp phiên 16/11:
+  - KPI: 18,3 bps · 479 tỷ · +0,24 · −102,2 tỷ;
+  - cảnh báo BID z = +3,3; điểm rủi ro BID +6,17;
+  - trượt giá mua 1 tỷ BID 22,4 bps.
+- **Chưa làm:** cập nhật báo cáo (§3, sơ đồ, ảnh) và đưa event study vào `scripts/analyze_sessions.py`.
