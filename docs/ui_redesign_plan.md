@@ -6,7 +6,7 @@ Trạng thái: **đã triển khai trên nhánh `ui-react`** (mục 8 ghi các c
 
 - **Mục tiêu:** giao diện trông như một công cụ chuyên nghiệp, đọc nhanh, demo tốt trong video.
 - **Giữ nguyên toàn bộ phần lõi:** bộ thu, `src/data/store.py`, `src/finance/indicators.py`, các công thức, ngưỡng cảnh báo và số liệu trong báo cáo. Đổi giao diện không được làm đổi con số nào.
-- **Streamlit (`src/app/dashboard.py`) giữ lại** đến khi bản React chạy ổn, để luôn có bản dự phòng khi demo.
+- Streamlit (`src/app/dashboard.py`) được giữ trong lúc chuyển đổi, **đã xóa ngày 17/11/2026** sau khi bản React chạy ổn.
 - **Không làm:** đăng nhập, gửi lệnh, WebSocket stream (vẫn là hướng phát triển).
 
 ## 2. Kiến trúc
@@ -105,7 +105,7 @@ Mọi endpoint chỉ đọc. Không có endpoint nào gọi NEO API hay gửi l�
 
 - `requirements.txt`: thêm `fastapi`, `uvicorn` (ghim phiên bản).
 - `frontend/package.json` với phiên bản ghim; `.gitignore` bỏ `node_modules`.
-- README: lệnh chạy mới (`uvicorn backend.main:app`), lệnh dev (`npm run dev`), Streamlit vẫn ghi là phương án dự phòng.
+- README: lệnh chạy mới (`uvicorn backend.main:app`), lệnh dev (`npm run dev`).
 - Sơ đồ `architecture.drawio`: thêm khối FastAPI và React.
 - Báo cáo: §3 bảng thành phần, §6 sản phẩm (ảnh mới), §7.1 số kiểm thử mới.
 
@@ -128,7 +128,7 @@ Làm gọn hơn kế hoạch vì bản nháp HTML đã duyệt chứa sẵn gầ
   - giữ 3 cửa sổ z gần nhất;
   - kiểm chứng và giờ giao dịch tính lại tối đa 10 phút/lần.
 - **Không dùng Tailwind, ECharts, TanStack Query:** giữ CSS và biểu đồ SVG của bản nháp đã duyệt, ít phụ thuộc hơn. Hỏi `/api/status` mỗi 5 giây bằng `setInterval`. Phụ thuộc frontend chỉ còn React, Vite, TypeScript (ghim phiên bản).
-- **Streamlit giữ nguyên, không sửa:** cả hai giao diện cùng gọi `src/finance/indicators.py` nên công thức không lệch nhau.
+- **Streamlit đã xóa (17/11/2026):** giao diện duy nhất là FastAPI + React; công thức vẫn nằm ở `src/finance/indicators.py`.
 - **Kiểm thử:** `tests/test_backend.py` (6 kiểm thử trên CSDL tổng hợp). Đã so trong trình duyệt với bản nháp phiên 16/11:
   - KPI: 18,3 bps · 479 tỷ · +0,24 · −102,2 tỷ;
   - cảnh báo BID z = +3,3; điểm rủi ro BID +6,17;

@@ -29,6 +29,8 @@ function useDebounced<T>(v: T, ms = 300) {
   return d;
 }
 
+const errText = (e: unknown) => e instanceof ApiError ? `${e.message}${e.code ? " (" + e.code + ")" : ""}` : "không kết nối được máy chủ";
+
 interface Toast { id: number; c: string; title: string; sub: string }
 
 export default function App() {
@@ -50,30 +52,34 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [theme, setTheme] = useState<string | null>(() => store.get("radar.theme", null));
   const [now, setNow] = useState(Date.now());
+  const [netErr, setNetErr] = useState<string | null>(null);      // lỗi gọi /api/status (mất backend, lỗi 5xx)
+  const [dayErr, setDayErr] = useState<string | null>(null);      // lỗi gọi /api/day
 
   // ---- trạng thái dữ liệu: hỏi mỗi 5 giây (backend chỉ đọc lại CSDL tối đa 30 giây/lần) ----
   useEffect(() => {
     let alive = true;
-    const poll = () => get<Status>("/api/status").then(s => { if (alive) { setStatus(s); setFatal(null); setNow(Date.now()); } })
-      .catch(e => { if (alive && e instanceof ApiError && e.code === "NO_DATA") setFatal(e); });
+    const poll = () => get<Status>("/api/status").then(s => { if (alive) { setStatus(s); setFatal(null); setNetErr(null); } })
+      .catch(e => { if (!alive) return; if (e instanceof ApiError && e.code === "NO_DATA") setFatal(e); else setNetErr(errText(e)); });
     poll();
     const id = setInterval(poll, 5000);
-    return () => { alive = false; clearInterval(id); };
+    const clock = setInterval(() => setNow(Date.now()), 15000);   // đồng hồ riêng: dữ liệu ngừng về thì nhãn tự chuyển "cũ"
+    return () => { alive = false; clearInterval(id); clearInterval(clock); };
   }, []);
   const version = status?.version;
   useEffect(() => { if (version) get<string[]>("/api/days").then(setDays).catch(() => {}); }, [version]);
   const curDay = day ?? status?.day ?? null;
   const live = curDay != null && curDay === status?.day;
   const liveVersion = live ? version : 0;
+  const online = netErr === null;
 
   useEffect(() => {
     if (!curDay) return;
     let alive = true;
     setLoading(true);
     get<Bundle>(`/api/day/${curDay}?${paramKey}`)
-      .then(b => { if (alive) setBundle(b); }).catch(() => {}).finally(() => alive && setLoading(false));
+      .then(b => { if (alive) { setBundle(b); setDayErr(null); } }).catch(e => alive && setDayErr(errText(e))).finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [curDay, paramKey, liveVersion]);
+  }, [curDay, paramKey, liveVersion, online]);   // online: backend hồi phục thì tải lại
   useEffect(() => { setT(null); setPlaying(false); }, [curDay]);
 
   // ---- phát lại phiên ----
@@ -136,7 +142,7 @@ export default function App() {
       <div className="brand">
         <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="var(--accent)" /><circle cx="17" cy="17" r="10" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.5" /><circle cx="17" cy="17" r="5" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="1.5" /><path d="M17 17 L25 10" stroke="#fff" strokeWidth="2" strokeLinecap="round" /><circle cx="23" cy="12.5" r="2" fill="#fff" /></svg>
         <div><h1>Ra-đa Thanh khoản &amp; Áp lực Cung–Cầu VN30</h1>
-          <p>Mã nào lúc này dễ hay khó giao dịch, và sổ lệnh đang nghiêng về mua hay bán. Nguồn: NEO API (VPBankS).</p></div>
+          <p>Mã nào lúc này dễ hay khó giao dịch, và sổ lệnh đang nghiêng về mua hay bán. Dành cho nhà đầu tư cá nhân giao dịch cổ phiếu VN30. Nguồn: NEO API (VPBankS).</p></div>
       </div>
       <div className="hctl">
         <button className="ctl" onClick={toggleNotify} title="Báo khi mã trong danh sách theo dõi có cảnh báo mới">{notify ? "🔕 Tắt thông báo" : "🔔 Bật thông báo"}</button>
@@ -148,6 +154,9 @@ export default function App() {
 
   if (fatal) return <div className="wrap">{header}<div className="card empty-state"><h2>Chưa có dữ liệu ở <code>data/neo.db</code></h2>
     <p className="desc">Chạy bộ thu: <code>python -m src.data.collector</code> (cần IP đã đăng ký với NEO API). Dashboard chỉ đọc dữ liệu đã lưu, không gọi API.</p></div>{footer}</div>;
+  const failMsg = !status ? netErr : !bundle ? dayErr ?? netErr : null;
+  if (failMsg) return <div className="wrap">{header}<div className="card empty-state"><h2>Không tải được dữ liệu từ backend</h2>
+    <p className="desc">{failMsg}. Kiểm tra backend còn chạy không: <code>uvicorn backend.main:app --port 8000</code>. Trang tự thử lại mỗi 5 giây.</p></div>{footer}</div>;
   if (!status || !bundle) return <div className="wrap">{header}<div className="loading">Đang tải dữ liệu…</div></div>;
 
   // ---- dải trạng thái ----
@@ -155,7 +164,7 @@ export default function App() {
   const ageMin = (now - Date.parse(status.last + "+07:00")) / 60000;
   const col = status.collector;
   const alive = !!(col && col.ok && now - Date.parse(col.ts) < 120_000);
-  const st: [string, string, string] = replay ? ["--accent", "⏵", "Đang phát lại"]
+  const st: [string, string, string] = netErr ? ["--critical", "✕", "Mất kết nối backend"] : replay ? ["--accent", "⏵", "Đang phát lại"]
     : status.last_session === "C" && ageMin < 4 * 1440 ? ["--muted", "■", "Đóng cửa"]
       : ageMin < 2 || alive ? ["--good", "✓", "Đang cập nhật"]
         : ageMin < 1440 ? ["--warning", "!", "Dữ liệu cũ"] : ["--critical", "✕", "Không có dữ liệu mới"];
@@ -181,6 +190,8 @@ export default function App() {
         </div><Sparkline pts={ixs.map(x => [x[0], x[1]] as [number, number])} marker={replay ? Tcur : null} /></div></div>
       </section>
 
+      {netErr && <div className="banner crit"><span className="ic" style={{ "--c": "var(--critical)" } as React.CSSProperties}>✕</span><span><b>Mất kết nối với backend:</b> {netErr}. Số liệu bên dưới là lần tải cuối, có thể đã cũ; trang tự thử lại mỗi 5 giây.</span></div>}
+      {dayErr && !netErr && <div className="banner crit"><span className="ic" style={{ "--c": "var(--critical)" } as React.CSSProperties}>✕</span><span><b>Không tải được số liệu phiên đã chọn:</b> {dayErr}. Đang hiển thị lần tải trước.</span></div>}
       {col && !col.ok && <div className="banner crit"><span className="ic" style={{ "--c": "var(--critical)" } as React.CSSProperties}>✕</span><span><b>Bộ thu báo lỗi ở lần gọi gần nhất:</b> {col.message}. Số liệu bên dưới có thể là dữ liệu cũ.</span></div>}
       {!live && <div className="banner"><span className="ic" style={{ "--c": "var(--accent)" } as React.CSSProperties}>i</span><span>Đang xem lại phiên {vnDate(bundle.day)}. Chọn phiên {vnDate(status.day)} để theo dõi dữ liệu mới nhất.</span></div>}
 

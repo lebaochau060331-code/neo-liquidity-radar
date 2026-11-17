@@ -1,0 +1,24 @@
+Trạng thái LO cuối phiên 2026-11-13: 30 mã, 14:29:48–14:29:59
+
+== 5.3 ==
+Spread đúng 1 bước giá: 23/30 mã
+Spread > 1 bước giá: {'VJC': 13, 'MCH': 6, 'LPB': 4, 'SAB': 3, 'GAS': 3, 'CTG': 2, 'VNM': 2}
+corr(spread_bps, độ sâu) = +0.02 · corr(spread_ticks, độ sâu) = -0.28
+VJC: giá giữa 138,850đ, spread 93.6 bps = 13 bước, độ sâu 2.8 tỷ
+VIC: giá giữa 243,050đ, spread 4.1 bps = 1 bước, độ sâu 3.5 tỷ
+SHB: giá giữa 10,875đ, spread 46.0 bps = 1 bước, độ sâu 104.4 tỷ
+
+== 7.4 ==
+Spread (bps)             TB +27.52 · trung vị +22.94 · nhỏ nhất +4.11 (VIC) · lớn nhất +93.63 (VJC)
+Spread (bước giá)        TB +1.87 · trung vị +1.00 · nhỏ nhất +1.00 (ACB) · lớn nhất +13.00 (VJC)
+Độ sâu 3 mức (tỷ đ)      TB +19.64 · trung vị +11.26 · nhỏ nhất +1.11 (MCH) · lớn nhất +104.44 (SHB)
+OBI                      TB +0.18 · trung vị +0.20 · nhỏ nhất -0.50 (VPL) · lớn nhất +0.73 (GVR)
+Khối ngoại ròng (tỷ đ)   TB -4.92 · trung vị -0.17 · nhỏ nhất -219.98 (FPT) · lớn nhất +50.97 (HDB)
+Tổng độ sâu 589 tỷ · khối ngoại ròng rổ -147.6 tỷ · OBI > 0: 20/30 mã
+
+== 7.5 ==
+Mua 1 tỷ: trung vị 18.7 bps (~1.9 triệu đ) · cao nhất 55.1 bps (LPB) · không khớp hết 5/30: LPB 28%, MCH 52%, SAB 68%, GAS 76%, GVR 79%
+Bán 1 tỷ: trung vị 18.8 bps (~1.9 triệu đ) · cao nhất 57.6 bps (VJC) · không khớp hết 2/30: VPL 48%, MCH 59%
+Mua 5 tỷ: trung vị 29.2 bps (~14.6 triệu đ) · cao nhất 70.9 bps (SSB) · không khớp hết 17/30: LPB 6%, MCH 10%, SAB 14%, GAS 15%, GVR 16%, VPL 29%, VIC 30%, BID 31%, VJC 35%, STB 37%, SSB 47%, VNM 57%, TCX 58%, VPB 67%, MWG 71%, BSR 89%, ACB 90%
+Room hợp lệ 28/30 · trung vị 31.8% · cao nhất MBB 94.5%, TCB 92.2%, VIB 82.9%, CTG 81.9% · thấp nhất BSR 2.8%, SSB 2.9%
+Đã lưu report/assets/fig_cross_section.png

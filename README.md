@@ -15,8 +15,7 @@ NEO API (REST) ─► src/neo_api/client.py   đăng nhập JWT, giới hạn 4 
                ─► src/finance/indicators.py  spread (bps, bước giá), độ sâu, OBI, trượt giá ước tính, room ngoại,
                                              z-score trượt, điểm rủi ro, cảnh báo, kiểm chứng
                ─► backend/radar.py + main.py  FastAPI chỉ đọc data/neo.db: gói số liệu theo phút, kiểm chứng
-                                             ─► frontend/ (React + TypeScript, Vite) giao diện chính
-               ─► src/app/dashboard.py    Streamlit (phương án dự phòng, chỉ đọc data/neo.db)
+                                             ─► frontend/ (React + TypeScript, Vite) giao diện
 ```
 
 ## Cài đặt
@@ -35,11 +34,12 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 | Kiểm tra kết nối | `python scripts/test_neo_login.py` |
 | Thu dữ liệu (tự chạy trong 8:55–15:05, T2–T6) | `python -m src.data.collector` |
 | Thu 1 lần để thử | `python -m src.data.collector --once` |
-| Dashboard (giao diện chính) | `uvicorn backend.main:app --host 127.0.0.1 --port 8000` rồi mở http://127.0.0.1:8000 (tài liệu API: `/docs`) |
-| Dashboard dự phòng (Streamlit) | `streamlit run src/app/dashboard.py` |
+| Giao diện | `uvicorn backend.main:app --host 127.0.0.1 --port 8000` rồi mở http://127.0.0.1:8000 (tài liệu API: `/docs`) |
 | Sửa giao diện (cần Node.js 20+) | `cd frontend; npm install; npm run dev` (mở :5173, gọi API ở :8000); `npm run build` để cập nhật `frontend/dist` |
 | Kiểm thử (25 kiểm thử, không gọi mạng) | `python -m pytest -q` |
 | Tái lập số liệu 5 phiên trong báo cáo (mục 7.6) | `python scripts/analyze_sessions.py --until 2026-11-13` → so với `report/assets/analysis_5sessions.txt` (bỏ `--until` để chạy trên toàn bộ dữ liệu) |
+| Tái lập event study cảnh báo và phép thử tiến 16/11 (mục 7.6) | `python scripts/validate_alerts.py > report/assets/validation_alerts.txt` (dùng chung mã với tab Kiểm chứng) |
+| Tái lập mặt cắt LO cuối phiên 13/11 (mục 5.3, 7.4, 7.5, Hình 2) | `python scripts/snapshot_stats.py --day 2026-11-13 --fig report/assets/fig_cross_section.png` → so với `report/assets/snapshot_20261113.txt` |
 | Tái lập đối chiếu 300 ô với bảng giá (mục 7.3) | `python scripts/crosscheck_board.py` |
 | Kịch bản lỗi với API thật (mục 7.2, cần tài khoản) | `python scripts/error_scenarios.py` |
 | Thử WebSocket (cần tài khoản, chạy trong giờ giao dịch) | `python scripts/test_neo_ws.py` |
@@ -50,8 +50,8 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 Dashboard chỉ đọc `data/neo.db` (mở chế độ read-only, đọc lại tối đa 30 giây/lần) nên chạy được ở máy bất kỳ (không cần tài khoản/IP). Repo **đã kèm** `data/neo.db`
 (~71 MB): 6 phiên thật 06, 09, 10, 11, 13, 16/11/2026 (thiếu 12/11 do máy tắt), 362.677 snapshot của 30 mã
 (thêm 60 dòng thử kết nối 05/11). Báo cáo dùng 5 phiên đầu (đến 13/11); phiên 16/11 thu sau khi chốt phương pháp.
-`report/assets/err_demo.db` là bản sao CSDL có trạng thái lỗi, dùng để chụp Hình 5 (dashboard khi bộ thu lỗi):
-`$env:NEO_DB="report/assets/err_demo.db"; streamlit run src/app/dashboard.py`.
+`report/assets/err_demo.db` là CSDL nhỏ có trạng thái lỗi, để xem giao diện khi bộ thu lỗi:
+`$env:NEO_DB="report/assets/err_demo.db"; uvicorn backend.main:app --port 8000`.
 
 ## Dữ liệu (bảng `stock_snap`, mỗi dòng = 1 mã tại 1 thời điểm)
 

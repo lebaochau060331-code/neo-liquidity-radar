@@ -1,7 +1,7 @@
 """Lõi tính toán cho API: đọc neo.db (CHỈ ĐỌC), tính chỉ báo bằng src.finance.indicators, trả về dict gọn
 (đã gộp theo phút) để gửi xuống trình duyệt. Không gọi NEO API, không gửi lệnh.
 
-Bộ thu ghi CSDL mỗi ~5 giây -> chỉ đọc lại tối đa mỗi RELOAD_S giây (như ttl=30 của Streamlit), tránh đọc
+Bộ thu ghi CSDL mỗi ~5 giây -> chỉ đọc lại tối đa mỗi RELOAD_S giây, tránh đọc
 ~360 nghìn dòng liên tục và giữ khóa đọc tranh với bộ thu.
 """
 import os
