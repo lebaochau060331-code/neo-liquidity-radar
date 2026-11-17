@@ -14,7 +14,9 @@ NEO API (REST) ─► src/neo_api/client.py   đăng nhập JWT, giới hạn 4 
                ─► src/data/store.py       chuẩn hóa kiểu, giờ VN (UTC+7), bỏ bản ghi lặp ─► data/neo.db (SQLite)
                ─► src/finance/indicators.py  spread (bps, bước giá), độ sâu, OBI, trượt giá ước tính, room ngoại,
                                              z-score trượt, điểm rủi ro, cảnh báo, kiểm chứng
-               ─► src/app/dashboard.py    Streamlit (chỉ đọc data/neo.db)
+               ─► backend/radar.py + main.py  FastAPI chỉ đọc data/neo.db: gói số liệu theo phút, kiểm chứng
+                                             ─► frontend/ (React + TypeScript, Vite) giao diện chính
+               ─► src/app/dashboard.py    Streamlit (phương án dự phòng, chỉ đọc data/neo.db)
 ```
 
 ## Cài đặt
@@ -33,8 +35,10 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 | Kiểm tra kết nối | `python scripts/test_neo_login.py` |
 | Thu dữ liệu (tự chạy trong 8:55–15:05, T2–T6) | `python -m src.data.collector` |
 | Thu 1 lần để thử | `python -m src.data.collector --once` |
-| Dashboard | `streamlit run src/app/dashboard.py` |
-| Kiểm thử (19 kiểm thử, không gọi mạng) | `python -m pytest -q` |
+| Dashboard (giao diện chính) | `uvicorn backend.main:app --host 127.0.0.1 --port 8000` rồi mở http://127.0.0.1:8000 (tài liệu API: `/docs`) |
+| Dashboard dự phòng (Streamlit) | `streamlit run src/app/dashboard.py` |
+| Sửa giao diện (cần Node.js 20+) | `cd frontend; npm install; npm run dev` (mở :5173, gọi API ở :8000); `npm run build` để cập nhật `frontend/dist` |
+| Kiểm thử (25 kiểm thử, không gọi mạng) | `python -m pytest -q` |
 | Tái lập số liệu 5 phiên trong báo cáo (mục 7.6) | `python scripts/analyze_sessions.py --until 2026-11-13` → so với `report/assets/analysis_5sessions.txt` (bỏ `--until` để chạy trên toàn bộ dữ liệu) |
 | Tái lập đối chiếu 300 ô với bảng giá (mục 7.3) | `python scripts/crosscheck_board.py` |
 | Kịch bản lỗi với API thật (mục 7.2, cần tài khoản) | `python scripts/error_scenarios.py` |
@@ -42,7 +46,8 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 | Đăng ký Task Scheduler tự bật bộ thu 8:55 T2–T6 (Windows) | `powershell -File scripts/register_collector_task.ps1` |
 | Dựng lại báo cáo .docx | `node report/build_report.js` (cần gói npm `docx`) |
 
-Dashboard chỉ đọc `data/neo.db` nên chạy được ở máy bất kỳ (không cần tài khoản/IP). Repo **đã kèm** `data/neo.db`
+`frontend/dist` đã build sẵn trong repo nên chỉ cần `pip install` là chạy được giao diện, không cần Node.js.
+Dashboard chỉ đọc `data/neo.db` (mở chế độ read-only, đọc lại tối đa 30 giây/lần) nên chạy được ở máy bất kỳ (không cần tài khoản/IP). Repo **đã kèm** `data/neo.db`
 (~71 MB): 6 phiên thật 06, 09, 10, 11, 13, 16/11/2026 (thiếu 12/11 do máy tắt), 362.677 snapshot của 30 mã
 (thêm 60 dòng thử kết nối 05/11). Báo cáo dùng 5 phiên đầu (đến 13/11); phiên 16/11 thu sau khi chốt phương pháp.
 `report/assets/err_demo.db` là bản sao CSDL có trạng thái lỗi, dùng để chụp Hình 5 (dashboard khi bộ thu lỗi):
@@ -70,6 +75,11 @@ Mẫu phản hồi API thật: `data_sample/`. Ghi chú kỹ thuật NEO API: `d
 - **Trượt giá ước tính** cho lệnh X tỷ đồng (mua quét Ask1→3, bán quét Bid1→3) và % khớp được trong 3 mức.
 - **Room ngoại đã sử dụng** (%) và cảnh báo mã gần hết room.
 - Kiểm chứng ngoài mẫu: OBI so với biến động giá giữa ~1 phút sau; điểm rủi ro so với chi phí giao dịch về sau.
+- Giao diện React: **phát lại phiên** theo từng phút (mọi bảng, biểu đồ, cảnh báo hiện đúng trạng thái lúc đó);
+  **giờ nào giao dịch rẻ nhất** (chi phí, độ sâu, spread theo khung 15 phút qua mọi phiên); **kiểm chứng cảnh báo**
+  (event study, lưới ngưỡng z, phép thử tiến các phiên sau 13/11); **chất lượng dữ liệu** theo phiên; sổ lệnh 3 mức;
+  **ước tính chia lệnh**; danh sách theo dõi ★ và thông báo khi mã theo dõi có cảnh báo mới; khối ngoại trong phiên;
+  bản đồ spread theo ngành; xuất CSV; giao diện sáng/tối.
 
 ## Giới hạn đã biết
 

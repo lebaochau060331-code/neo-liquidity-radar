@@ -4,3 +4,5 @@ __pycache__/
 /data/
 *.log
 *.docx
+node_modules/
+.claude/
