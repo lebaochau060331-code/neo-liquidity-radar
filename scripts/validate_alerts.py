@@ -8,14 +8,17 @@ sys.path.insert(0, ".")
 from backend.radar import Radar  # noqa: E402
 
 v = Radar(sys.argv[1] if len(sys.argv) > 1 else "data/neo.db").validation()
-print(f"Mốc train/test: {v['cut']} · phép thử tiến từ {v['fwd_from']} (phương pháp chốt 13/11)")
-for p, name in (("test", "Tập test (30% sau, trước phép thử tiến)"), ("fwd", "Phép thử tiến")):
-    print(f"\n== Event study, {name}: chi phí 1 tỷ sau 12 qs / mức thường ==")
-    base = v["ev"][p]["Không cảnh báo"]["mean"]
-    for k, s in v["ev"][p].items():
-        rel = "" if k == "Không cảnh báo" or s["mean"] is None or not base else f"  ({(s['mean'] / base - 1) * 100:+.1f}% so với không cảnh báo)"
-        print(f"{k:<28} n={s['n']:>7}  TB={s['mean']}  trung vị={s['median']}{rel}")
-print("\n== Lưới ngưỡng |z| (kéo dài >= 3): tần suất % và chi phí sau có/không cảnh báo ==")
+print(f"Mốc train/test: {v['cut']} · phiên từ {v['fwd_from']} là phép thử tiến (phương pháp chốt 15/11)")
+print("Lưu ý: z_spread (theo bước giá, sàn std 0,5 bước) và bảng cost(t+12)/cost(t) sửa ngày 17/11, sau khi đã thấy 16/11")
+print("-> với hai phần này phiên 16/11 KHÔNG còn là phép thử tiến; phép thử tiến thật bắt đầu từ phiên 18/11.")
+for key, what in (("ev", "chi phí 1 tỷ sau 12 qs / mức thường của mã"), ("ev_rel", "chi phí 1 tỷ sau 12 qs / chi phí lúc t")):
+    for p, name in (("test", "Tập test (30% sau, trước 14/11)"), ("fwd", "Phiên từ 14/11")):
+        print(f"\n== Event study, {name}: {what} ==")
+        base = v[key][p]["Không cảnh báo"]["mean"]
+        for k, s in v[key][p].items():
+            rel = "" if k == "Không cảnh báo" or s["mean"] is None or not base else f"  ({(s['mean'] / base - 1) * 100:+.1f}% so với không cảnh báo)"
+            print(f"{k:<28} n={s['n']:>7}  TB={s['mean']}  trung vị={s['median']}{rel}")
+print("\n== Lưới ngưỡng |z| (kéo dài >= 3): tần suất % và chi phí sau / mức thường, có/không cảnh báo ==")
 for g in v["grid"]:
     print(g)
 print("\n== Từng phiên ==")

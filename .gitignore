@@ -1,8 +1,10 @@
 .env
 __pycache__/
 .pytest_cache/
+# data/ bỏ qua mặc định; riêng data/neo.db được thêm có chủ đích (git add -f) để người chấm tái lập số liệu không cần tài khoản NEO
 /data/
 *.log
+# báo cáo .docx sinh ra từ report/build_report.js; bản nộp trong report/ được thêm có chủ đích (git add -f)
 *.docx
 node_modules/
 .claude/

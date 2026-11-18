@@ -87,7 +87,7 @@ function Alerts({ b, alerts, isEnd, T, noLO, rows, watch }: Ctx) {
 }
 
 function Rank({ rows, noLO, isEnd, T, b, watch, toggleWatch, openSym }: Ctx) {
-  const [key, setKey] = useState<"risk" | "rel">("risk");
+  const [key, setKey] = useState<"risk" | "rel">("rel");
   const [only, setOnly] = useState(false);
   let R = only ? rows.filter(r => watch.has(r.sym)) : [...rows];
   const noScore = R.every(r => r[key] == null);
@@ -98,11 +98,11 @@ function Rank({ rows, noLO, isEnd, T, b, watch, toggleWatch, openSym }: Ctx) {
     R.map(r => [r.sym, r.sector, r.risk, r.rel, r.price, r.spread_bps, r.ticks, r.depth, r.obi, r.fnet]));
   return <div className="card">
     <div className="ch"><div><h2>Xếp hạng rủi ro thanh khoản</h2><p className="desc">{key === "risk"
-      ? "Điểm rủi ro = z(spread) − z(độ sâu): lệch so với ~6 phút gần nhất của chính mã. Bấm ☆ để theo dõi, bấm dòng để xem chi tiết."
-      : "Spread hiện tại ÷ mức thường của mã: báo trước spread ~1 phút sau tốt hơn điểm rủi ro (0,75 so với 0,05; trượt giá 0,37 so với 0,12), chủ yếu vì spread rất bền."}</p></div>
+      ? "Điểm rủi ro = z(spread theo bước giá) − z(độ sâu): lệch so với ~6 phút gần nhất của chính mã, báo trước chi phí yếu (mục 7.6 báo cáo). Bấm ☆ để theo dõi, bấm dòng để xem chi tiết."
+      : "Spread hiện tại ÷ mức thường của mã (mặc định): báo trước spread ~1 phút sau tốt hơn điểm rủi ro (Spearman 0,75 so với 0,04; trượt giá 0,37 so với 0,13), chủ yếu vì spread rất bền. Bấm ☆ để theo dõi, bấm dòng để xem chi tiết."}</p></div>
       <div className="hctl">
         <label className="sub"><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /> Chỉ mã theo dõi (★)</label>
-        <Seg value={key} options={[["risk", "Điểm rủi ro"], ["rel", "Spread / mức thường"]]} onChange={setKey} />
+        <Seg value={key} options={[["rel", "Spread / mức thường"], ["risk", "Điểm rủi ro"]]} onChange={setKey} />
         <button className="ctl" onClick={csv} disabled={!R.length}>⤓ CSV</button></div></div>
     {noLO ? <Info>Chưa vào phiên khớp lệnh liên tục (LO): sổ lệnh ATO/đấu giá không so được nên chưa xếp hạng. Phiên LO của HOSE bắt đầu lúc 9:15.</Info>
       : !R.length ? <Info>Chưa có mã nào trong danh sách theo dõi. Bấm ☆ ở bảng để thêm.</Info>

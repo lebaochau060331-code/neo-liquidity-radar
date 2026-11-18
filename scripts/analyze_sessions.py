@@ -53,6 +53,21 @@ print(fr.groupby("day")[["obi", "fwd_ret"]].apply(stats).round(4))
 nov = fr[fr.groupby(["symbol", "day"]).cumcount() % H == 0]
 print("\nKhông chồng lấn (mỗi", H, "quan sát lấy 1):")
 print(stats(nov).round(4).to_dict())
+# Khoảng tin cậy 95% bằng bootstrap theo CỤM mã–ngày (các cửa sổ 12 qs chồng lấn trong cùng mã–ngày nên
+# bootstrap từng dòng sẽ cho khoảng quá hẹp). Hạt giống cố định -> tái lập được.
+tst = fr[fr["ts"] > fr["ts"].quantile(0.7)].assign(mv=lambda x: x["fwd_ret"] != 0)
+tst = tst.assign(x=tst["obi"], y=tst["fwd_ret"], xy=tst["obi"] * tst["fwd_ret"], xx=tst["obi"] ** 2,
+                 yy=tst["fwd_ret"] ** 2, hit=tst["mv"] & (np.sign(tst["obi"]) == np.sign(tst["fwd_ret"])))
+C = tst.groupby(["symbol", "day"]).agg(n=("x", "size"), x=("x", "sum"), y=("y", "sum"), xy=("xy", "sum"),
+                                       xx=("xx", "sum"), yy=("yy", "sum"), hit=("hit", "sum"), mv=("mv", "sum"))
+W = np.random.default_rng(0).multinomial(len(C), np.full(len(C), 1 / len(C)), size=2000) @ C.to_numpy(float)
+n, sx, sy, sxy, sxx, syy, hit, mvn = W.T
+corr = (n * sxy - sx * sy) / np.sqrt((n * sxx - sx ** 2) * (n * syy - sy ** 2))
+m = tst[tst["mv"]]
+base = (m["obi"] > 0).mean() * (m["fwd_ret"] > 0).mean() + (m["obi"] < 0).mean() * (m["fwd_ret"] < 0).mean()
+print(f"Test, bootstrap theo {len(C)} cụm mã–ngày: corr CI95 [{np.percentile(corr, 2.5):.3f}, {np.percentile(corr, 97.5):.3f}],"
+      f" đúng hướng CI95 [{np.percentile(hit / mvn, 2.5):.1%}, {np.percentile(hit / mvn, 97.5):.1%}]"
+      f" · mức ngẫu nhiên từ tần suất dấu {base:.1%}")
 for h in (6, 60):
     r = obi_predictive_test(d, h)
     print(f"h={h}: test corr={r['test']['corr']:.3f}, hit={r['test']['hit_rate']:.3f}")
@@ -78,7 +93,7 @@ for h in (12, 60):
         print(f"      ngũ phân vị điểm rủi ro -> chi phí sau/mức thường: {x.groupby(q)['fut'].mean().round(3).tolist()}")
         print(f"      chỉ lúc spread = 1 bước giá: {one.groupby(q1)['fut'].mean().round(3).tolist()}  (n={len(one):,})")
 
-# 3) Tần suất cảnh báo. Quy tắc chọn ngưỡng (đặt TRƯỚC khi xem số, chỉ dùng phần train):
+# 3) Tần suất cảnh báo (z_spread theo bước giá, sàn std 0,5 bước — sửa 17/11). Quy tắc chọn ngưỡng (đặt TRƯỚC khi xem số, chỉ dùng phần train):
 #    k nhỏ nhất, rồi ngưỡng z thấp nhất, sao cho mỗi loại <= 1,5% và "ít nhất 1 cảnh báo" <= 4% quan sát.
 print("\n== Tần suất cảnh báo trên các dòng LO (train = 70% đầu, test = 30% sau) ==")
 has = lo[["z_spread", "z_depth", "z_obi"]].notna().all(axis=1)
@@ -103,4 +118,6 @@ old = grid[(2.0, 1)]
 sp = old[has]["Spread giãn bất thường"].groupby(lo.loc[has, "symbol"]).mean().sort_values(ascending=False)
 print("|z|>2 đơn lẻ, mã hay giãn spread nhất:", sp.head(3).round(4).to_dict(), "ít nhất:", sp.tail(2).round(4).to_dict())
 print("Tỷ lệ z_spread bị chặn ở 10:", f"{(lo['z_spread'][has] >= 10).mean():.2%}")
+sa = f[has & test]["Spread giãn bất thường"]
+print("Cảnh báo spread giãn (test) theo số bước giá lúc cảnh báo:", lo.loc[sa[sa].index, "spread_ticks"].round().value_counts().sort_index().to_dict())
 print("Tỷ lệ dòng spread đúng 1 bước giá:", f"{(lo['spread_ticks'] == 1).mean():.2%}")

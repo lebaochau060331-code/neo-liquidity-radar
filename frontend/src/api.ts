@@ -22,6 +22,7 @@ type Stat = { n: number; mean: number | null; median: number | null };
 export interface Validation {
   fwd_from: string; cut: string;
   ev: Record<"test" | "fwd", Record<string, Stat>>;
+  ev_rel: Record<"test" | "fwd", Record<string, Stat>>;  // chi phí sau / chi phí lúc t
   grid: Record<string, number | null>[];
   per_day: { day: string; forward: boolean; n: number; alert: number | null; corr: number | null; hit: number | null }[];
   obi_test: Record<string, Record<"train" | "test", { n: number; corr: number | null; hit_rate: number | null }> | null>;

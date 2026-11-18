@@ -7,3 +7,4 @@ uvicorn==0.38.0
 httpx==0.28.1     # chỉ dùng cho kiểm thử API (TestClient)
 websockets==15.0.1   # chỉ dùng cho scripts/test_neo_ws.py (thử WebSocket)
 pytest==8.3.5
+matplotlib==3.10.1  # chỉ dùng cho scripts/snapshot_stats.py --fig (Hình 2)

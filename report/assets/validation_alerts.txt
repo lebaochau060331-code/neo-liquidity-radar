@@ -1,32 +1,50 @@
-Mốc train/test: 2026-11-11 10:49:59+07:00 · phép thử tiến từ 2026-11-14 (phương pháp chốt 13/11)
+Mốc train/test: 2026-11-11 10:49:59+07:00 · phiên từ 2026-11-14 là phép thử tiến (phương pháp chốt 15/11)
+Lưu ý: z_spread (theo bước giá, sàn std 0,5 bước) và bảng cost(t+12)/cost(t) sửa ngày 17/11, sau khi đã thấy 16/11
+-> với hai phần này phiên 16/11 KHÔNG còn là phép thử tiến; phép thử tiến thật bắt đầu từ phiên 18/11.
 
-== Event study, Tập test (30% sau, trước phép thử tiến): chi phí 1 tỷ sau 12 qs / mức thường ==
-Không cảnh báo               n=  79599  TB=1.102  trung vị=0.998
-Có ít nhất 1                 n=   2609  TB=1.207  trung vị=1.007  (+9.5% so với không cảnh báo)
-Spread giãn bất thường       n=    937  TB=1.285  trung vị=1.118  (+16.6% so với không cảnh báo)
-Sổ lệnh mỏng bất thường      n=    673  TB=1.231  trung vị=1.006  (+11.7% so với không cảnh báo)
-Áp lực MUA bất thường        n=    763  TB=1.187  trung vị=1.0  (+7.7% so với không cảnh báo)
-Áp lực BÁN bất thường        n=    844  TB=1.16  trung vị=1.0  (+5.3% so với không cảnh báo)
+== Event study, Tập test (30% sau, trước 14/11): chi phí 1 tỷ sau 12 qs / mức thường của mã ==
+Không cảnh báo               n=  80148  TB=1.103  trung vị=0.998
+Có ít nhất 1                 n=   2060  TB=1.188  trung vị=1.002  (+7.7% so với không cảnh báo)
+Spread giãn bất thường       n=     91  TB=1.45  trung vị=1.401  (+31.5% so với không cảnh báo)
+Sổ lệnh mỏng bất thường      n=    673  TB=1.231  trung vị=1.006  (+11.6% so với không cảnh báo)
+Áp lực MUA bất thường        n=    763  TB=1.187  trung vị=1.0  (+7.6% so với không cảnh báo)
+Áp lực BÁN bất thường        n=    844  TB=1.16  trung vị=1.0  (+5.2% so với không cảnh báo)
 
-== Event study, Phép thử tiến: chi phí 1 tỷ sau 12 qs / mức thường ==
-Không cảnh báo               n=  50421  TB=1.075  trung vị=1.0
-Có ít nhất 1                 n=   1589  TB=1.2  trung vị=1.007  (+11.6% so với không cảnh báo)
-Spread giãn bất thường       n=    652  TB=1.249  trung vị=1.054  (+16.2% so với không cảnh báo)
-Sổ lệnh mỏng bất thường      n=    447  TB=1.195  trung vị=1.005  (+11.2% so với không cảnh báo)
-Áp lực MUA bất thường        n=    411  TB=1.256  trung vị=1.074  (+16.8% so với không cảnh báo)
-Áp lực BÁN bất thường        n=    522  TB=1.126  trung vị=1.002  (+4.7% so với không cảnh báo)
+== Event study, Phiên từ 14/11: chi phí 1 tỷ sau 12 qs / mức thường của mã ==
+Không cảnh báo               n=  50812  TB=1.076  trung vị=1.0
+Có ít nhất 1                 n=   1198  TB=1.198  trung vị=1.006  (+11.3% so với không cảnh báo)
+Spread giãn bất thường       n=     40  TB=1.372  trung vị=1.04  (+27.5% so với không cảnh báo)
+Sổ lệnh mỏng bất thường      n=    447  TB=1.195  trung vị=1.005  (+11.1% so với không cảnh báo)
+Áp lực MUA bất thường        n=    411  TB=1.256  trung vị=1.074  (+16.7% so với không cảnh báo)
+Áp lực BÁN bất thường        n=    522  TB=1.126  trung vị=1.002  (+4.6% so với không cảnh báo)
 
-== Lưới ngưỡng |z| (kéo dài >= 3): tần suất % và chi phí sau có/không cảnh báo ==
-{'z': 2.0, 'train_rate': 12.25, 'train_alert': 1.181, 'train_none': 1.124, 'test_rate': 12.63, 'test_alert': 1.177, 'test_none': 1.094, 'fwd_rate': 12.41, 'fwd_alert': 1.138, 'fwd_none': 1.07}
-{'z': 2.5, 'train_rate': 6.15, 'train_alert': 1.198, 'train_none': 1.127, 'test_rate': 6.38, 'test_alert': 1.192, 'test_none': 1.099, 'fwd_rate': 6.24, 'fwd_alert': 1.175, 'fwd_none': 1.072}
-{'z': 3.0, 'train_rate': 3.01, 'train_alert': 1.211, 'train_none': 1.129, 'test_rate': 3.19, 'test_alert': 1.207, 'test_none': 1.102, 'fwd_rate': 3.08, 'fwd_alert': 1.2, 'fwd_none': 1.075}
-{'z': 3.5, 'train_rate': 1.69, 'train_alert': 1.219, 'train_none': 1.129, 'test_rate': 1.85, 'test_alert': 1.219, 'test_none': 1.103, 'fwd_rate': 1.79, 'fwd_alert': 1.231, 'fwd_none': 1.076}
-{'z': 4.0, 'train_rate': 0.95, 'train_alert': 1.232, 'train_none': 1.13, 'test_rate': 1.03, 'test_alert': 1.244, 'test_none': 1.103, 'fwd_rate': 1.05, 'fwd_alert': 1.221, 'fwd_none': 1.077}
+== Event study, Tập test (30% sau, trước 14/11): chi phí 1 tỷ sau 12 qs / chi phí lúc t ==
+Không cảnh báo               n=  80148  TB=1.038  trung vị=1.0
+Có ít nhất 1                 n=   2060  TB=1.007  trung vị=1.0  (-3.0% so với không cảnh báo)
+Spread giãn bất thường       n=     91  TB=0.756  trung vị=0.787  (-27.2% so với không cảnh báo)
+Sổ lệnh mỏng bất thường      n=    673  TB=1.002  trung vị=1.0  (-3.5% so với không cảnh báo)
+Áp lực MUA bất thường        n=    763  TB=1.014  trung vị=1.0  (-2.3% so với không cảnh báo)
+Áp lực BÁN bất thường        n=    844  TB=1.026  trung vị=1.0  (-1.2% so với không cảnh báo)
+
+== Event study, Phiên từ 14/11: chi phí 1 tỷ sau 12 qs / chi phí lúc t ==
+Không cảnh báo               n=  50812  TB=1.038  trung vị=1.0
+Có ít nhất 1                 n=   1198  TB=1.014  trung vị=1.0  (-2.3% so với không cảnh báo)
+Spread giãn bất thường       n=     40  TB=0.72  trung vị=0.715  (-30.6% so với không cảnh báo)
+Sổ lệnh mỏng bất thường      n=    447  TB=1.038  trung vị=1.0  (+0.0% so với không cảnh báo)
+Áp lực MUA bất thường        n=    411  TB=1.019  trung vị=1.0  (-1.8% so với không cảnh báo)
+Áp lực BÁN bất thường        n=    522  TB=1.009  trung vị=1.0  (-2.8% so với không cảnh báo)
+
+== Lưới ngưỡng |z| (kéo dài >= 3): tần suất % và chi phí sau / mức thường, có/không cảnh báo ==
+{'z': 2.0, 'train_rate': 10.48, 'train_alert': 1.181, 'train_none': 1.125, 'test_rate': 11.05, 'test_alert': 1.174, 'test_none': 1.096, 'fwd_rate': 10.69, 'fwd_alert': 1.137, 'fwd_none': 1.072}
+{'z': 2.5, 'train_rate': 4.8, 'train_alert': 1.198, 'train_none': 1.128, 'test_rate': 5.19, 'test_alert': 1.181, 'test_none': 1.101, 'fwd_rate': 4.89, 'fwd_alert': 1.175, 'fwd_none': 1.074}
+{'z': 3.0, 'train_rate': 2.22, 'train_alert': 1.216, 'train_none': 1.129, 'test_rate': 2.53, 'test_alert': 1.188, 'test_none': 1.103, 'fwd_rate': 2.33, 'fwd_alert': 1.198, 'fwd_none': 1.076}
+{'z': 3.5, 'train_rate': 1.08, 'train_alert': 1.231, 'train_none': 1.13, 'test_rate': 1.32, 'test_alert': 1.2, 'test_none': 1.104, 'fwd_rate': 1.17, 'fwd_alert': 1.234, 'fwd_none': 1.077}
+{'z': 4.0, 'train_rate': 0.51, 'train_alert': 1.244, 'train_none': 1.13, 'test_rate': 0.65, 'test_alert': 1.219, 'test_none': 1.104, 'fwd_rate': 0.6, 'fwd_alert': 1.221, 'fwd_none': 1.078}
 
 == Từng phiên ==
-{'day': '2026-11-06', 'forward': False, 'n': 59448, 'alert': 2.83, 'corr': 0.136, 'hit': 58.4}
-{'day': '2026-11-09', 'forward': False, 'n': 56839, 'alert': 3.11, 'corr': 0.153, 'hit': 52.2}
-{'day': '2026-11-10', 'forward': False, 'n': 57079, 'alert': 2.93, 'corr': 0.168, 'hit': 59.8}
-{'day': '2026-11-11', 'forward': False, 'n': 52672, 'alert': 3.4, 'corr': 0.187, 'hit': 59.9}
-{'day': '2026-11-13', 'forward': False, 'n': 52825, 'alert': 3.07, 'corr': 0.186, 'hit': 57.7}
-{'day': '2026-11-16', 'forward': True, 'n': 52730, 'alert': 3.08, 'corr': 0.126, 'hit': 59.5}
+{'day': '2026-11-06', 'forward': False, 'n': 59448, 'alert': 2.01, 'corr': 0.136, 'hit': 58.4}
+{'day': '2026-11-09', 'forward': False, 'n': 56839, 'alert': 2.31, 'corr': 0.153, 'hit': 52.2}
+{'day': '2026-11-10', 'forward': False, 'n': 57079, 'alert': 2.21, 'corr': 0.168, 'hit': 59.8}
+{'day': '2026-11-11', 'forward': False, 'n': 52672, 'alert': 2.65, 'corr': 0.187, 'hit': 59.9}
+{'day': '2026-11-13', 'forward': False, 'n': 52825, 'alert': 2.44, 'corr': 0.186, 'hit': 57.7}
+{'day': '2026-11-16', 'forward': True, 'n': 52730, 'alert': 2.33, 'corr': 0.126, 'hit': 59.5}

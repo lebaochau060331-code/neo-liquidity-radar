@@ -12,3 +12,9 @@ TC5 Thu 2 lần liên tiếp -> lần 2 không lưu lặp
 TC6 Trạng thái kết nối ghi cho dashboard: ('2026-11-05T19:27:05+07:00', 1, 'OK - phiên C, 0 mã thay đổi')
 TC7 Giới hạn tần suất: 10 request liên tiếp
 [TC7] 10 request mất 2.49s -> 4.02 req/s (giới hạn dịch vụ 5 req/s)
+
+Ghi chú 17/11/2026: log trên chạy ngày 05/11, TRƯỚC khi sửa TC4. Sau khi sửa, API trả rỗng/thiếu mã thì bộ thu ghi trạng thái lỗi
+"API chỉ trả 0/30 mã VN30" thay vì OK; hành vi này được kiểm offline bằng tests/test_collector.py::test_short_or_empty_response_is_not_ok
+(không chạy lại với API thật để tránh đăng nhập sai mật khẩu lặp lại ở TC1).
+Hình 5 báo cáo: trạng thái lỗi do chính bộ thu ghi khi chạy với host không tồn tại (python -m src.data.collector --once,
+NEO_BASE_URL/NEO_AUTH_URL trỏ tới *.invalid, tài khoản giả) trên bản sao CSDL: "Lỗi NEO API (None): /market/marketStatus: hết 3 lần thử".

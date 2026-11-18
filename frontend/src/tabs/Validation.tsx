@@ -9,21 +9,22 @@ export default function ValidationTab({ version }: { version: number }) {
   const [p, setP] = useState<"test" | "fwd">("test");
   const [h, setH] = useState("12");
   if (!v) return <Loading err={err} />;
-  const fwd = vnDate(v.fwd_from), E = v.ev[p], base = E["Không cảnh báo"]?.mean;
+  const fwd = vnDate(v.fwd_from), E = v.ev[p], Er = v.ev_rel[p], base = E["Không cảnh báo"]?.mean;
   const hasFwd = v.per_day.some(d => d.forward);
   const T = v.obi_test[h];
   return <section>
     <div className="banner" style={{ margin: "0 0 12px" }}><span className="ic" style={{ "--c": "var(--warning)", color: "#0b0b0b" } as React.CSSProperties}>!</span>
-      <span>Event study và phép thử tiến tính trực tiếp từ <code>neo.db</code> ở <code>backend/radar.py</code>; phần này chưa có trong báo cáo. Phương pháp chốt ngày 13/11, nên các phiên từ {fwd} là phép thử tiến.</span></div>
+      <span>Tính trực tiếp từ <code>neo.db</code> ở <code>backend/radar.py</code> (báo cáo mục 7.6). Phương pháp chốt ngày 15/11, nên các phiên từ {fwd} là phép thử tiến cho OBI. Riêng cảnh báo spread (z theo bước giá) và cột "Sau / lúc t" sửa ngày 17/11, sau khi đã thấy phiên 16/11: với hai phần này phép thử tiến thật bắt đầu từ 18/11.</span></div>
     <div className="g2e">
       <div className="card"><h2>Cảnh báo có đi trước chi phí cao hơn không?</h2>
-        <p className="desc">Chi phí khớp ngay 1 tỷ đồng sau 12 quan sát (~1 phút), chia cho mức thường của mã (trung vị phần train). 1,00 = bằng mức thường. Cảnh báo |z| &gt; 3 kéo dài ≥ 3, cửa sổ 60.</p>
-        <div style={{ marginBottom: 10 }}><Seg value={p} options={[["test", "Test (30% sau, trước " + fwd + ")"], ["fwd", `Phép thử tiến (từ ${fwd})`]]} onChange={setP} /></div>
+        <p className="desc">Chi phí khớp ngay 1 tỷ đồng sau 12 quan sát (~1 phút), chia cho mức thường của mã (trung vị phần train). 1,00 = bằng mức thường. Cột cuối: chi phí sau chia cho chi phí ngay lúc t (kiểm soát mức hiện tại). Cảnh báo |z| &gt; 3 kéo dài ≥ 3, cửa sổ 60.</p>
+        <div style={{ marginBottom: 10 }}><Seg value={p} options={[["test", "Test (30% sau, trước " + fwd + ")"], ["fwd", `Từ ${fwd}`]]} onChange={setP} /></div>
         {p === "fwd" && !hasFwd ? <p className="desc">Chưa có phiên nào sau {fwd}.</p> :
-          <table><thead><tr><th className="l">Nhóm quan sát</th><th>Số quan sát</th><th>Chi phí sau / mức thường (TB)</th><th>Trung vị</th><th>So với không cảnh báo</th></tr></thead>
+          <table><thead><tr><th className="l">Nhóm quan sát</th><th>Số quan sát</th><th>Chi phí sau / mức thường (TB)</th><th>Trung vị</th><th>So với không cảnh báo</th><th>Sau / lúc t (TB)</th></tr></thead>
             <tbody>{Object.entries(E).map(([k, s]) => <tr key={k} className={k === "Có ít nhất 1" ? "hl" : ""}><td className="l">{k}</td><td className="num">{nf(s.n)}</td>
               <td className="num">×{nf(s.mean, 3)}</td><td className="num">×{nf(s.median, 3)}</td>
-              <td className="num">{k === "Không cảnh báo" || s.mean == null || base == null ? "—" : nf((s.mean / base - 1) * 100, 1, true) + "%"}</td></tr>)}</tbody></table>}
+              <td className="num">{k === "Không cảnh báo" || s.mean == null || base == null ? "—" : nf((s.mean / base - 1) * 100, 1, true) + "%"}</td>
+              <td className="num">{Er[k]?.mean == null ? "—" : "×" + nf(Er[k].mean, 3)}</td></tr>)}</tbody></table>}
       </div>
       <div className="card"><h2>Lưới ngưỡng |z| (kéo dài ≥ 3)</h2>
         <p className="desc">Tần suất quan sát có ít nhất 1 cảnh báo, và chi phí sau đó khi có / không có cảnh báo. Ngưỡng 3 được chọn trên train theo quy tắc ≤ 1,5% mỗi loại, ≤ 4% tổng.</p>

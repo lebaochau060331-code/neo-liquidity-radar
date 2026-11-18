@@ -75,14 +75,14 @@ def est_slippage(df, notional_bn=1.0, side="buy"):
                         index=df.index)
 
 
-def rolling_z(df, col, window=60, min_periods=20):
-    """z-score của `col` so với `window` quan sát TRƯỚC ĐÓ của cùng mã (shift(1) -> không nhìn trước tương lai)."""
+def rolling_z(df, col, window=60, min_periods=20, floor=1e-9):
+    """z-score của `col` so với `window` quan sát TRƯỚC ĐÓ của cùng mã (shift(1) -> không nhìn trước tương lai).
+    `floor`: sàn của độ lệch chuẩn (cùng đơn vị với `col`)."""
     g = df.groupby("symbol")[col]
     mean = g.transform(lambda s: s.shift(1).rolling(window, min_periods=min_periods).mean())
     std = g.transform(lambda s: s.shift(1).rolling(window, min_periods=min_periods).std())
-    # Spread thường đứng yên đúng 1 bước giá -> std = 0. Không đặt NaN (sẽ bỏ lỡ cú giãn spread);
-    # thay bằng sàn rất nhỏ rồi chặn z trong [-10, 10] để bảng/biểu đồ không bị vô cực.
-    return ((df[col] - mean) / std.where(std > 0, 1e-9)).clip(-10, 10)
+    # std = 0 (chuỗi đứng yên) -> dùng sàn thay vì NaN (không bỏ lỡ cú nhảy), chặn z trong [-10, 10].
+    return ((df[col] - mean) / std.clip(lower=floor)).clip(-10, 10)
 
 
 def is_lo(d):
@@ -90,15 +90,23 @@ def is_lo(d):
     return d["session"].eq("LO") if "session" in d else pd.Series(True, index=d.index)
 
 
+SPREAD_STD_FLOOR = 0.5  # bước giá
+
+
 def liquidity_risk(df, window=60):
     """Điểm rủi ro thanh khoản = z(spread) - z(depth): spread giãn và/hoặc sổ lệnh mỏng bất thường -> điểm cao.
     z chỉ tính trên phiên LO: sổ lệnh ATO/ATC/thỏa thuận/đóng cửa không liên tục (spread có thể vọt hàng trăm bps),
     nếu trộn vào cửa sổ sẽ làm sai cả mức "bình thường" lẫn cảnh báo cuối ngày. Dòng ngoài LO -> z = NaN.
+    z_spread tính theo BƯỚC GIÁ với sàn độ lệch chuẩn SPREAD_STD_FLOOR = 0,5 bước: spread thường đứng yên 1 bước
+    (std = 0), nếu sàn ~0 thì nhích lên 2 bước đã cho z = 10 -> báo động giả. Với sàn 0,5 bước: 1 -> 2 bước cho z = 2
+    (không cảnh báo ở |z| > 3), 1 -> 3 bước cho z = 4. Nửa bước giá là thay đổi nhỏ nhất có nghĩa, chọn theo lập luận,
+    không dò trên dữ liệu.
     Thêm spread_rel = spread / mức thường của mã (trung vị các ngày TRƯỚC, phiên LO) -> không nhìn trước."""
     d = df.sort_values("ts").copy()
     lo = d[is_lo(d)]
-    for col, src in (("z_spread", "spread_bps"), ("z_depth", "depth_bn"), ("z_obi", "obi")):
-        d[col] = rolling_z(lo, src, window).reindex(d.index)
+    for col, src, floor in (("z_spread", "spread_ticks", SPREAD_STD_FLOOR), ("z_depth", "depth_bn", 1e-9),
+                            ("z_obi", "obi", 1e-9)):
+        d[col] = rolling_z(lo, src, window, floor=floor).reindex(d.index)
     d["risk_score"] = d["z_spread"] - d["z_depth"]
     day = d["ts"].dt.date
     daily = lo.groupby(["symbol", lo["ts"].dt.date])["spread_bps"].median()

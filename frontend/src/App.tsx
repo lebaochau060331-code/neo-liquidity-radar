@@ -165,7 +165,7 @@ export default function App() {
   const col = status.collector;
   const alive = !!(col && col.ok && now - Date.parse(col.ts) < 120_000);
   const st: [string, string, string] = netErr ? ["--critical", "✕", "Mất kết nối backend"] : replay ? ["--accent", "⏵", "Đang phát lại"]
-    : status.last_session === "C" && ageMin < 4 * 1440 ? ["--muted", "■", "Đóng cửa"]
+    : status.last_session === "C" && ageMin < 4 * 1440 ? ["--muted", "■", `Đóng cửa phiên ${vnDate(status.day).slice(0, 5)}`]
       : ageMin < 2 || alive ? ["--good", "✓", "Đang cập nhật"]
         : ageMin < 1440 ? ["--warning", "!", "Dữ liệu cũ"] : ["--critical", "✕", "Không có dữ liệu mới"];
   const ixs = bundle.index;
@@ -182,7 +182,7 @@ export default function App() {
         <div><div className="lbl">Phiên lúc cập nhật</div><div className="big"><span className="num">{sess}</span><span className="sub" style={{ fontWeight: 500 }}>{SESS[sess] || ""}</span></div><div className="sub">PRE · ATO · LO · ATC · C</div></div>
         <div><div className="lbl">Trạng thái dữ liệu</div><div className="big"><Pill c={st[0]}>{st[1]} {st[2]}</Pill></div>
           <div className="sub num">{replay ? "dữ liệu đã lưu của phiên" : ageMin < 90 ? `${Math.round(ageMin)} phút trước` : ageMin < 2880 ? `${Math.round(ageMin / 60)} giờ trước` : `${Math.round(ageMin / 1440)} ngày trước`}</div></div>
-        <div><div className="lbl">Kết nối NEO API (bộ thu)</div><div className="big">{col ? <Pill c={col.ok ? "--good" : "--critical"}>{col.ok ? "✓ OK" : "✕ Lỗi"}</Pill> : "—"}</div>
+        <div><div className="lbl">Kết nối NEO API (bộ thu)</div><div className="big">{col ? <Pill c={!col.ok ? "--critical" : alive ? "--good" : "--muted"}>{!col.ok ? "✕ Lỗi" : alive ? "✓ OK" : "✓ OK (lần gọi cuối, đã cũ)"}</Pill> : "—"}</div>
           <div className="sub num">{col ? `lúc ${col.ts.slice(11, 19)} ngày ${vnDate(col.ts.slice(0, 10))}` : ""}</div></div>
         <div><div className="lbl">Chỉ số VN30</div><div className="idx"><div>
           {ix ? <><div className="big num">{nf(ix.value, 2)} <span className={ix.chg >= 0 ? "up" : "down"} style={{ fontSize: 13 }}>{ix.chg >= 0 ? "▲" : "▼"} {nf(ix.chg, 2, true)}%</span></div>

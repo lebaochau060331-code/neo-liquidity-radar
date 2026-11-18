@@ -49,10 +49,11 @@ def test_rolling_z_has_no_lookahead():
     assert np.allclose(z.iloc[:-1].fillna(0), z_cut.fillna(0))  # thêm dữ liệu tương lai không đổi quá khứ
 
 
-def _spiky(n, spike_from):
+def _spiky(n, spike_from, ticks=3):
+    """Giá 100.000đ (bước 100đ), spread đứng yên 1 bước rồi giãn lên `ticks` bước từ quan sát spike_from."""
     rng = np.random.default_rng(0)
     return pd.concat([book(ts=pd.Timestamp("2026-11-05 09:15") + pd.Timedelta(seconds=5 * i),
-                           bid1=100.0, ask1=101.0 + (5 if i >= spike_from else 0),
+                           bid1=100_000.0, ask1=100_100.0 + (100 * (ticks - 1) if i >= spike_from else 0),
                            bidv1=int(rng.integers(100, 500)), askv1=int(rng.integers(100, 500)))
                       for i in range(n)], ignore_index=True)
 
@@ -65,6 +66,9 @@ def test_alerts_and_validation_run_end_to_end():
     one = liquidity_risk(add_microstructure(_spiky(n, n - 1)))  # chỉ 1 snapshot giãn: nhiễu
     assert "Spread giãn bất thường" not in set(alerts(one, z=3, k=3)["alert"])
     assert "Spread giãn bất thường" in set(alerts(one, z=3, k=1)["alert"])
+    # 1 -> 2 bước giá kéo dài: nhích 1 bước là bình thường, không phải "giãn bất thường" (sàn std 0,5 bước -> z = 2)
+    two = liquidity_risk(add_microstructure(_spiky(n, n - 5, ticks=2)))
+    assert two["z_spread"].iloc[n - 5] == 2 and "Spread giãn bất thường" not in set(alerts(two, z=3, k=3)["alert"])
     res = obi_predictive_test(d, horizon=3)
     assert set(res) == {"train", "test"} and res["test"]["n"] > 0
 
@@ -114,14 +118,14 @@ def test_room_used_and_bad_room_data():
 def test_lo_only_z_lunch_split_and_prior_day_norm():
     from src.finance.indicators import alert_flags
     rows = []
-    for day, base in (("2026-11-10", 1.0), ("2026-11-11", 3.0)):  # ngày 2 spread rộng gấp 3
+    for day, base in (("2026-11-10", 1.0), ("2026-11-11", 3.0)):  # giá 100.000đ (bước 100đ); ngày 2 spread rộng gấp 3
         t0 = pd.Timestamp(f"{day} 09:15")
         for i in range(40):
-            rows.append(book(ts=t0 + pd.Timedelta(seconds=5 * i), ask1=100.0 + base, session="LO"))
+            rows.append(book(ts=t0 + pd.Timedelta(seconds=5 * i), bid1=1e5, ask1=1e5 + 100 * base, session="LO"))
         lunch = pd.Timestamp(f"{day} 11:29:50")  # 2 snapshot giãn trước trưa + 1 sau trưa: không liền mạch
-        rows += [book(ts=lunch + pd.Timedelta(seconds=5 * i), ask1=100.0 + 5 * base, session="LO") for i in range(2)]
-        rows.append(book(ts=pd.Timestamp(f"{day} 13:00:05"), ask1=100.0 + 5 * base, session="LO"))
-        rows.append(book(ts=pd.Timestamp(f"{day} 14:40"), ask1=150.0, session="ATC"))  # sổ đấu giá
+        rows += [book(ts=lunch + pd.Timedelta(seconds=5 * i), bid1=1e5, ask1=1e5 + 500 * base, session="LO") for i in range(2)]
+        rows.append(book(ts=pd.Timestamp(f"{day} 13:00:05"), bid1=1e5, ask1=1e5 + 500 * base, session="LO"))
+        rows.append(book(ts=pd.Timestamp(f"{day} 14:40"), bid1=1e5, ask1=1.5e5, session="ATC"))  # sổ đấu giá
     d = liquidity_risk(add_microstructure(pd.concat(rows, ignore_index=True)))
     assert d.loc[d["session"] == "ATC", "z_spread"].isna().all()  # ngoài LO không có z
     assert d.loc[d["session"] == "ATC", "spread_rel"].isna().all()  # sổ đấu giá không xếp theo spread/mức thường
@@ -132,4 +136,4 @@ def test_lo_only_z_lunch_split_and_prior_day_norm():
     assert "Spread giãn bất thường" in set(alerts(d, z=3, k=1)["alert"])
     day1, day2 = (d["ts"].dt.day == 10), (d["ts"].dt.day == 11)
     assert d.loc[day1, "spread_norm"].isna().all()  # ngày đầu: chưa có ngày trước
-    assert np.allclose(d.loc[day2, "spread_norm"], 1 / 100.5 * 1e4)  # = trung vị LO ngày 1, không dùng ngày 2
+    assert np.allclose(d.loc[day2, "spread_norm"], 100 / 100_050 * 1e4)  # = trung vị LO ngày 1, không dùng ngày 2

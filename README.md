@@ -38,19 +38,20 @@ NEO API chỉ nhận kết nối từ **IP công khai đã khai** trên trang NE
 | Sửa giao diện (cần Node.js 20+) | `cd frontend; npm install; npm run dev` (mở :5173, gọi API ở :8000); `npm run build` để cập nhật `frontend/dist` |
 | Kiểm thử (25 kiểm thử, không gọi mạng) | `python -m pytest -q` |
 | Tái lập số liệu 5 phiên trong báo cáo (mục 7.6) | `python scripts/analyze_sessions.py --until 2026-11-13` → so với `report/assets/analysis_5sessions.txt` (bỏ `--until` để chạy trên toàn bộ dữ liệu) |
-| Tái lập event study cảnh báo và phép thử tiến 16/11 (mục 7.6) | `python scripts/validate_alerts.py > report/assets/validation_alerts.txt` (dùng chung mã với tab Kiểm chứng) |
+| Tái lập event study cảnh báo và phép thử tiến 16/11 (mục 7.6) | `python scripts/validate_alerts.py > report/assets/validation_alerts.txt` (dùng chung mã với tab Kiểm chứng). Kết quả của quy tắc chốt 15/11 (thử tiến thật): `report/assets/validation_alerts_rule_1511.txt`, tái lập bằng `git checkout 58f72d7` |
 | Tái lập mặt cắt LO cuối phiên 13/11 (mục 5.3, 7.4, 7.5, Hình 2) | `python scripts/snapshot_stats.py --day 2026-11-13 --fig report/assets/fig_cross_section.png` → so với `report/assets/snapshot_20261113.txt` |
 | Tái lập đối chiếu 300 ô với bảng giá (mục 7.3) | `python scripts/crosscheck_board.py` |
 | Kịch bản lỗi với API thật (mục 7.2, cần tài khoản) | `python scripts/error_scenarios.py` |
 | Thử WebSocket (cần tài khoản, chạy trong giờ giao dịch) | `python scripts/test_neo_ws.py` |
-| Đăng ký Task Scheduler tự bật bộ thu 8:55 T2–T6 (Windows) | `powershell -File scripts/register_collector_task.ps1` |
+| Đăng ký Task Scheduler tự bật bộ thu lúc 8:45 T2–T6 (bộ thu tự chờ đến 8:55) (Windows) | `powershell -File scripts/register_collector_task.ps1` |
 | Dựng lại báo cáo .docx | `node report/build_report.js` (cần gói npm `docx`) |
 
 `frontend/dist` đã build sẵn trong repo nên chỉ cần `pip install` là chạy được giao diện, không cần Node.js.
 Dashboard chỉ đọc `data/neo.db` (mở chế độ read-only, đọc lại tối đa 30 giây/lần) nên chạy được ở máy bất kỳ (không cần tài khoản/IP). Repo **đã kèm** `data/neo.db`
 (~71 MB): 6 phiên thật 06, 09, 10, 11, 13, 16/11/2026 (thiếu 12/11 do máy tắt), 362.677 snapshot của 30 mã
 (thêm 60 dòng thử kết nối 05/11). Báo cáo dùng 5 phiên đầu (đến 13/11); phiên 16/11 thu sau khi chốt phương pháp.
-`report/assets/err_demo.db` là CSDL nhỏ có trạng thái lỗi, để xem giao diện khi bộ thu lỗi:
+`report/assets/err_demo.db` là CSDL nhỏ có trạng thái lỗi do chính bộ thu ghi khi chạy với host không tồn tại
+(`NEO_BASE_URL`/`NEO_AUTH_URL` trỏ tới `*.invalid`, `--once`), để xem giao diện khi bộ thu lỗi (như Hình 5):
 `$env:NEO_DB="report/assets/err_demo.db"; uvicorn backend.main:app --port 8000`.
 
 ## Dữ liệu (bảng `stock_snap`, mỗi dòng = 1 mã tại 1 thời điểm)
@@ -70,7 +71,8 @@ Mẫu phản hồi API thật: `data_sample/`. Ghi chú kỹ thuật NEO API: `d
 
 - Xếp hạng rủi ro thanh khoản 30 mã VN30 (spread theo bps và theo bước giá, độ sâu 3 mức, OBI, khối ngoại ròng).
 - Cảnh báo bất thường theo z-score so với lịch sử của chính từng mã: mặc định |z| > 3 kéo dài ≥ 3 quan sát
-  (chọn trên 70% dữ liệu đầu; trên 30% sau, 3,2% quan sát có cảnh báo). z-score chỉ tính trên phiên LO.
+  (chọn trên 70% dữ liệu đầu; trên 30% sau, 2,5% quan sát có cảnh báo). z-score chỉ tính trên phiên LO;
+  z của spread tính theo số bước giá, sàn độ lệch chuẩn 0,5 bước (spread nhích 1 → 2 bước không bị coi là bất thường).
 - Bộ thu báo lỗi (không ghi "OK") khi API trả thiếu mã hoặc khi phiên LO đứng yên ~2 phút (nghi dữ liệu treo).
 - **Trượt giá ước tính** cho lệnh X tỷ đồng (mua quét Ask1→3, bán quét Bid1→3) và % khớp được trong 3 mức.
 - **Room ngoại đã sử dụng** (%) và cảnh báo mã gần hết room.

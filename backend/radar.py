@@ -21,7 +21,9 @@ from src.finance.indicators import (ALERT_K, ALERT_RULES, ALERT_Z, ASKS, BIDS, a
 
 RELOAD_S = 30
 SLOW_TTL_S = 600          # kiểm chứng / giờ giao dịch: tính trên mọi phiên, đổi chậm -> tính lại tối đa 10 phút/lần
-FWD_FROM = date(2026, 11, 14)  # phương pháp chốt ngày 13/11 -> các phiên từ 14/11 là phép thử tiến thật
+FWD_FROM = date(2026, 11, 14)  # phương pháp chốt 15/11 (T7, CN không có phiên) -> phiên từ 14/11 là phép thử tiến.
+# Riêng z_spread (tính theo bước giá, sàn std 0,5 bước) và event study theo tỷ lệ cost(t+12)/cost(t) sửa ngày 17/11,
+# sau khi đã thấy phiên 16/11 -> với hai phần này phép thử tiến thật bắt đầu từ phiên 18/11.
 LO_MINUTES = set(range(555, 690)) | set(range(780, 870))  # 9:15–11:29, 13:00–14:29
 SESSIONS = ["PRE", "ATO", "LO", "L", "ATC", "PT", "C"]
 HS = [1, 6, 12, 30, 60]
@@ -218,17 +220,19 @@ class Radar:
         ok = (g["ts"].shift(-12) - lo["ts"]) <= pd.Timedelta("30min")
         norm = lo[lo["period"] == "train"].groupby("symbol")["cost"].median()
         lo["fut"] = g["cost"].shift(-12).where(ok) / lo["symbol"].map(norm)
+        lo["rel"] = g["cost"].shift(-12).where(ok) / lo["cost"]  # so với chi phí NGAY lúc cảnh báo (kiểm soát mức hiện tại)
 
         def stat(v):
             return dict(n=int(len(v)), mean=_r(v.mean(), 3), median=_r(v.median(), 3))
 
-        ev = {}
+        ev, ev_rel = {}, {}
         for p in ("test", "fwd"):
-            x = lo[(lo["period"] == p) & lo["fut"].notna()]
-            out = {"Không cảnh báo": x.loc[x["flags"] == 0, "fut"], "Có ít nhất 1": x.loc[x["flags"] > 0, "fut"]}
-            for i, c in enumerate(flags.columns):
-                out[c] = x.loc[(x["flags"] // (1 << i)) % 2 == 1, "fut"]
-            ev[p] = {k: stat(v) for k, v in out.items()}
+            for res, col in ((ev, "fut"), (ev_rel, "rel")):
+                x = lo[(lo["period"] == p) & lo[col].notna()]
+                out = {"Không cảnh báo": x.loc[x["flags"] == 0, col], "Có ít nhất 1": x.loc[x["flags"] > 0, col]}
+                for i, c in enumerate(flags.columns):
+                    out[c] = x.loc[(x["flags"] // (1 << i)) % 2 == 1, col]
+                res[p] = {k: stat(v) for k, v in out.items()}
 
         grid = []
         for z in (2.0, 2.5, 3.0, 3.5, 4.0):
@@ -257,7 +261,7 @@ class Radar:
         for h in HS:
             res = obi_predictive_test(before, h)
             obi[h] = None if not res else {k: {kk: _r(vv, 3) for kk, vv in v.items()} for k, v in res.items()}
-        return dict(fwd_from=str(FWD_FROM), cut=str(cut), ev=ev, grid=grid, per_day=per_day, obi_test=obi)
+        return dict(fwd_from=str(FWD_FROM), cut=str(cut), ev=ev, ev_rel=ev_rel, grid=grid, per_day=per_day, obi_test=obi)
 
     def quality(self):
         return self._cached("quality", self._quality)
