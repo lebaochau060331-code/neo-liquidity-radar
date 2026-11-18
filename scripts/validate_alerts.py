@@ -11,6 +11,7 @@ v = Radar(sys.argv[1] if len(sys.argv) > 1 else "data/neo.db").validation()
 print(f"Mốc train/test: {v['cut']} · phiên từ {v['fwd_from']} là phép thử tiến (phương pháp chốt 15/11)")
 print("Lưu ý: z_spread (theo bước giá, sàn std 0,5 bước) và bảng cost(t+12)/cost(t) sửa ngày 17/11, sau khi đã thấy 16/11")
 print("-> với hai phần này phiên 16/11 KHÔNG còn là phép thử tiến; phép thử tiến thật bắt đầu từ phiên 18/11.")
+print("   (mục 'Từng phiên' cuối file có số riêng từng phiên; fut/rel = chi phí sau / mức thường, / lúc t)")
 for key, what in (("ev", "chi phí 1 tỷ sau 12 qs / mức thường của mã"), ("ev_rel", "chi phí 1 tỷ sau 12 qs / chi phí lúc t")):
     for p, name in (("test", "Tập test (30% sau, trước 14/11)"), ("fwd", "Phiên từ 14/11")):
         print(f"\n== Event study, {name}: {what} ==")

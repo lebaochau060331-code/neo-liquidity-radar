@@ -254,7 +254,10 @@ class Radar:
             mv = f[f["fwd_ret"] != 0]
             per_day.append(dict(day=str(dd), forward=dd >= FWD_FROM, n=int(len(x)), alert=_r((x["flags"] > 0).mean() * 100),
                                 corr=_r(f["obi"].corr(f["fwd_ret"]), 3),
-                                hit=_r((np.sign(mv["obi"]) == np.sign(mv["fwd_ret"])).mean() * 100, 1)))
+                                hit=_r((np.sign(mv["obi"]) == np.sign(mv["fwd_ret"])).mean() * 100, 1),
+                                # chi phí sau 12 qs khi có / không cảnh báo: so với mức thường (fut) và so với lúc t (rel)
+                                **{f"{c}_{k}": _r(x.loc[m & x[c].notna(), c].mean(), 3) for c in ("fut", "rel")
+                                   for k, m in (("alert", x["flags"] > 0), ("none", x["flags"] == 0))}))
 
         obi = {}
         before = F[F["ts"].dt.date < FWD_FROM]
